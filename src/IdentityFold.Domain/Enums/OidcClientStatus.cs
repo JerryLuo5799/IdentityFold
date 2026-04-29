@@ -1,6 +1,6 @@
 namespace IdentityFold.Domain.Enums;
 
-public enum ApplicationStatus
+public enum OidcClientStatus
 {
     Active = 0,
     Disabled = 1,
