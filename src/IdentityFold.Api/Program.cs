@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddFastEndpoints();
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
