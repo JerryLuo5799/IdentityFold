@@ -7,7 +7,7 @@ namespace IdentityFold.ArchTests;
 public class NamingConventionTests
 {
     [Fact]
-    public void Entities_Should_EndWith_Entity()
+    public void Domain_Entities_Should_Be_In_Entities_Namespace()
     {
         var domainAssembly = typeof(IdentityFold.Domain.Entities.User).Assembly;
 
@@ -15,7 +15,7 @@ public class NamingConventionTests
             .That()
             .ResideInNamespace("IdentityFold.Domain.Entities")
             .Should()
-            .HaveNameEndingWith("")
+            .BePublic()
             .GetResult();
 
         result.IsSuccessful.Should().BeTrue();
