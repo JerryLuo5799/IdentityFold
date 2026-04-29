@@ -25,6 +25,9 @@ public static class UserConfiguration
                 .StringLength(100)
                 .IsNullable(false);
 
+            entity.Index("uk_users_username", "username", true);
+            entity.Index("uk_users_email", "email", true);
+
             entity.Property(u => u.Phone)
                 .Name("phone")
                 .StringLength(20);

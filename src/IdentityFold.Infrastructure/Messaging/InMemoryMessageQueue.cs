@@ -5,7 +5,7 @@ namespace IdentityFold.Infrastructure.Messaging;
 
 public class InMemoryMessageQueue : IMessageQueue
 {
-    private readonly ConcurrentDictionary<string, List<Func<object, Task>>> _handlers = new();
+    private readonly ConcurrentDictionary<string, ConcurrentBag<Func<object, Task>>> _handlers = new();
 
     public Task PublishAsync<T>(T message, CancellationToken ct = default)
     {
@@ -20,7 +20,7 @@ public class InMemoryMessageQueue : IMessageQueue
 
     public Task SubscribeAsync<T>(string topic, Func<T, Task> handler, CancellationToken ct = default)
     {
-        var handlers = _handlers.GetOrAdd(topic, _ => new List<Func<object, Task>>());
+        var handlers = _handlers.GetOrAdd(topic, _ => new ConcurrentBag<Func<object, Task>>());
         handlers.Add(obj => handler((T)obj));
         return Task.CompletedTask;
     }

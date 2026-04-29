@@ -25,6 +25,8 @@ public static class RoleConfiguration
                 .StringLength(50)
                 .IsNullable(false);
 
+            entity.Index("uk_roles_code", "code", true);
+
             entity.Property(r => r.Description)
                 .Name("description")
                 .StringLength(200);
