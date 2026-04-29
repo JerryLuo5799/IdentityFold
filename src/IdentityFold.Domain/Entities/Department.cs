@@ -22,8 +22,14 @@ public class Department
         if (string.IsNullOrWhiteSpace(name))
             throw new DomainException("部门名称不能为空");
 
+        if (name.Length > 100)
+            throw new DomainException("部门名称长度不能超过100个字符");
+
         if (string.IsNullOrWhiteSpace(code))
             throw new DomainException("部门编码不能为空");
+
+        if (code.Length > 100)
+            throw new DomainException("部门编码长度不能超过100个字符");
 
         return new Department
         {
@@ -37,6 +43,9 @@ public class Department
 
     public void AddChild(Department child)
     {
+        if (_children.Any(c => c.Id == child.Id))
+            throw new DomainException("子部门已存在");
+
         child.ParentId = Id;
         _children.Add(child);
         UpdatedAt = DateTime.UtcNow;
@@ -44,6 +53,9 @@ public class Department
 
     public void SetManager(string userId)
     {
+        if (string.IsNullOrWhiteSpace(userId))
+            throw new DomainException("管理者ID不能为空");
+
         ManagerId = userId;
         UpdatedAt = DateTime.UtcNow;
     }
