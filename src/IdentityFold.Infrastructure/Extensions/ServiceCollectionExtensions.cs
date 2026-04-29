@@ -16,9 +16,10 @@ public static class ServiceCollectionExtensions
     {
         // Database
         var dbConfig = configuration.GetSection("Database").Get<DatabaseConfig>();
+        var autoSyncStructure = configuration.GetValue<bool>("Database:AutoSyncStructure", false);
         var freeSql = new FreeSqlBuilder()
             .UseConnectionString(dbConfig!.Type, dbConfig.ConnectionString)
-            .UseAutoSyncStructure(true)
+            .UseAutoSyncStructure(autoSyncStructure)
             .Build();
 
         services.AddSingleton(freeSql);

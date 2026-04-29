@@ -25,6 +25,8 @@ public static class OidcClientConfiguration
                 .StringLength(100)
                 .IsNullable(false);
 
+            entity.Index("uk_oidc_clients_client_id", "client_id", true);
+
             entity.Property(a => a.ClientSecret)
                 .Name("client_secret")
                 .StringLength(256)
