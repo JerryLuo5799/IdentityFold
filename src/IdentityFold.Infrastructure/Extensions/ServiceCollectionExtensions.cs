@@ -1,0 +1,82 @@
+using FreeSql;
+using IdentityFold.Application.Common.Interfaces;
+using IdentityFold.Domain.Interfaces;
+using IdentityFold.Infrastructure.Caching;
+using IdentityFold.Infrastructure.Messaging;
+using IdentityFold.Infrastructure.Persistence;
+using IdentityFold.Infrastructure.Services;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace IdentityFold.Infrastructure.Extensions;
+
+public static class ServiceCollectionExtensions
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        // Database
+        var dbConfig = configuration.GetSection("Database").Get<DatabaseConfig>();
+        var freeSql = new FreeSqlBuilder()
+            .UseConnectionString(dbConfig!.Type, dbConfig.ConnectionString)
+            .UseAutoSyncStructure(true)
+            .Build();
+
+        services.AddSingleton(freeSql);
+        services.AddScoped<AppDbContext>();
+
+        // Caching
+        var cacheProvider = configuration.GetValue<string>("Infrastructure:Cache:Provider");
+        services.AddCaching(cacheProvider, configuration);
+
+        // Messaging
+        var messageQueueProvider = configuration.GetValue<string>("Infrastructure:MessageQueue:Provider");
+        services.AddMessaging(messageQueueProvider, configuration);
+
+        // Services
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<ILicenseService, LicenseService>();
+
+        return services;
+    }
+
+    private static void AddCaching(this IServiceCollection services, string? provider, IConfiguration configuration)
+    {
+        switch (provider?.ToLower())
+        {
+            case "redis":
+                var connectionString = configuration.GetValue<string>("Infrastructure:Cache:ConnectionString");
+                services.AddStackExchangeRedisCache(options =>
+                {
+                    options.Configuration = connectionString;
+                });
+                services.AddSingleton<ICacheProvider, RedisCacheProvider>();
+                break;
+            case "inmemory":
+                services.AddMemoryCache();
+                services.AddSingleton<ICacheProvider, InMemoryCacheProvider>();
+                break;
+            default:
+                services.AddSingleton<ICacheProvider, NoCacheProvider>();
+                break;
+        }
+    }
+
+    private static void AddMessaging(this IServiceCollection services, string? provider, IConfiguration configuration)
+    {
+        switch (provider?.ToLower())
+        {
+            case "redisstreams":
+                services.AddSingleton<IMessageQueue, RedisStreamsMessageQueue>();
+                break;
+            default:
+                services.AddSingleton<IMessageQueue, InMemoryMessageQueue>();
+                break;
+        }
+    }
+}
+
+public class DatabaseConfig
+{
+    public DataType Type { get; set; }
+    public string ConnectionString { get; set; } = string.Empty;
+}
