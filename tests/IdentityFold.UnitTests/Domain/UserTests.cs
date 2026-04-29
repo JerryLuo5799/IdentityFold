@@ -87,4 +87,76 @@ public class UserTests
         // Assert
         user.Status.Should().Be(UserStatus.Active);
     }
+
+    [Fact]
+    public void Disable_WhenAlreadyDisabled_ShouldThrowDomainException()
+    {
+        // Arrange
+        var user = User.Create("testuser", "test@example.com", "13800138000");
+        user.Disable();
+
+        // Act
+        var act = () => user.Disable();
+
+        // Assert
+        act.Should().Throw<DomainException>()
+            .WithMessage("用户已禁用");
+    }
+
+    [Fact]
+    public void Enable_WhenAlreadyActive_ShouldThrowDomainException()
+    {
+        // Arrange
+        var user = User.Create("testuser", "test@example.com", "13800138000");
+
+        // Act
+        var act = () => user.Enable();
+
+        // Assert
+        act.Should().Throw<DomainException>()
+            .WithMessage("用户已启用");
+    }
+
+    [Fact]
+    public void SetPassword_WithValidHash_ShouldSetPasswordHash()
+    {
+        // Arrange
+        var user = User.Create("testuser", "test@example.com", "13800138000");
+        var passwordHash = "hashed_password_123";
+
+        // Act
+        user.SetPassword(passwordHash);
+
+        // Assert
+        user.PasswordHash.Should().Be(passwordHash);
+        user.UpdatedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void SetPassword_WithEmptyString_ShouldThrowDomainException()
+    {
+        // Arrange
+        var user = User.Create("testuser", "test@example.com", "13800138000");
+
+        // Act
+        var act = () => user.SetPassword("");
+
+        // Assert
+        act.Should().Throw<DomainException>()
+            .WithMessage("密码哈希不能为空");
+    }
+
+    [Fact]
+    public void SetPassword_WithNull_ShouldThrowDomainException()
+    {
+        // Arrange
+        var user = User.Create("testuser", "test@example.com", "13800138000");
+
+        // Act
+        var act = () => user.SetPassword(null!);
+
+        // Assert
+        act.Should().Throw<DomainException>()
+            .WithMessage("密码哈希不能为空");
+    }
 }
