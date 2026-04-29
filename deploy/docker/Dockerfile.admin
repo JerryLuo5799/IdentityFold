@@ -1,0 +1,23 @@
+# deploy/docker/Dockerfile.admin
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+WORKDIR /app
+EXPOSE 8080
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY ["src/IdentityFold.Admin/IdentityFold.Admin.csproj", "IdentityFold.Admin/"]
+COPY ["src/IdentityFold.Application/IdentityFold.Application.csproj", "IdentityFold.Application/"]
+COPY ["src/IdentityFold.Infrastructure/IdentityFold.Infrastructure.csproj", "IdentityFold.Infrastructure/"]
+COPY ["src/IdentityFold.Domain/IdentityFold.Domain.csproj", "IdentityFold.Domain/"]
+RUN dotnet restore "IdentityFold.Admin/IdentityFold.Admin.csproj"
+COPY src/ .
+WORKDIR "/src/IdentityFold.Admin"
+RUN dotnet build "IdentityFold.Admin.csproj" -c Release -o /app/build
+
+FROM build AS publish
+RUN dotnet publish "IdentityFold.Admin.csproj" -c Release -o /app/publish
+
+FROM base AS final
+WORKDIR /app
+COPY --from=publish /app/publish .
+ENTRYPOINT ["dotnet", "IdentityFold.Admin.dll"]
