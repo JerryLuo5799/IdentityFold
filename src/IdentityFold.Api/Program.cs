@@ -14,6 +14,7 @@ var app = builder.Build();
 
 // Configure pipeline
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 app.UseFastEndpoints();
 

@@ -2,6 +2,7 @@ using FreeSql;
 using IdentityFold.Application.Common.Interfaces;
 using IdentityFold.Domain.Interfaces;
 using IdentityFold.Infrastructure.Caching;
+using IdentityFold.Infrastructure.Identity;
 using IdentityFold.Infrastructure.Messaging;
 using IdentityFold.Infrastructure.Persistence;
 using IdentityFold.Infrastructure.Services;
@@ -36,6 +37,9 @@ public static class ServiceCollectionExtensions
         // Services
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ILicenseService, LicenseService>();
+
+        // OpenIddict
+        services.AddOpenIddictConfig();
 
         return services;
     }
