@@ -40,6 +40,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILicenseService, LicenseService>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<IOidcClientRepository, OidcClientRepository>();
 
         // OpenIddict
         services.AddOpenIddictConfig();
