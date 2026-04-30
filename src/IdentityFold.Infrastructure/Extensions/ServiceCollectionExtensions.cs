@@ -43,8 +43,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IOidcClientRepository, OidcClientRepository>();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+        services.AddScoped<IUserMfaRepository, UserMfaRepository>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
+        services.AddSingleton<ITotpService, TotpService>();
 
         // Social Login Providers
         services.AddHttpClient<DingTalkLoginProvider>();
