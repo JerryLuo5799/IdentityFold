@@ -49,6 +49,22 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserRoleRepository, UserRoleRepository>();
         services.AddScoped<IRolePermissionRepository, RolePermissionRepository>();
         services.AddScoped<IPermissionRepository, PermissionRepository>();
+        
+        // Phase 2 Repositories
+        services.AddScoped<ISamlConfigurationRepository, SamlConfigurationRepository>();
+        services.AddScoped<ICasConfigurationRepository, CasConfigurationRepository>();
+        services.AddScoped<ILdapConfigurationRepository, LdapConfigurationRepository>();
+        services.AddScoped<IWebAuthnCredentialRepository, WebAuthnCredentialRepository>();
+        services.AddScoped<IPasswordPolicyRepository, PasswordPolicyRepository>();
+        services.AddScoped<ICustomFieldRepository, CustomFieldRepository>();
+        services.AddScoped<IUserCustomFieldValueRepository, UserCustomFieldValueRepository>();
+        services.AddScoped<ITagRepository, TagRepository>();
+        services.AddScoped<IUserTagRepository, UserTagRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+        services.AddScoped<IWebhookConfigurationRepository, WebhookConfigurationRepository>();
+        services.AddScoped<IWebhookLogRepository, WebhookLogRepository>();
+        services.AddScoped<ILicenseRepository, LicenseRepository>();
+        
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddSingleton<ITotpService, TotpService>();
