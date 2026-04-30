@@ -1,6 +1,4 @@
 # deploy/docker/docker-compose.yml
-version: '3.8'
-
 services:
   admin:
     build:
@@ -10,11 +8,13 @@ services:
       - "5000:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - Database__Type=PostgreSQL
-      - Database__ConnectionString=Host=db;Port=5432;Database=identityfold;Username=postgres;Password=postgres
+      - Database__Type=MySql
+      - Database__ConnectionString=Server=db;Port=3306;Database=identityfold;Uid=root;Pwd=1@yicall.com;Allow User Variables=True
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
 
   api:
     build:
@@ -24,22 +24,28 @@ services:
       - "5001:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - Database__Type=PostgreSQL
-      - Database__ConnectionString=Host=db;Port=5432;Database=identityfold;Username=postgres;Password=postgres
+      - Database__Type=MySql
+      - Database__ConnectionString=Server=db;Port=3306;Database=identityfold;Uid=root;Pwd=1@yicall.com;Allow User Variables=True
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
 
   db:
-    image: postgres:16-alpine
+    image: mysql:8.0
     environment:
-      POSTGRES_DB: identityfold
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      MYSQL_ROOT_PASSWORD: 1@yicall.com
+      MYSQL_DATABASE: identityfold
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p1@yicall.com"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   redis:
     image: redis:7-alpine
@@ -49,5 +55,5 @@ services:
       - redis_data:/data
 
 volumes:
-  postgres_data:
+  mysql_data:
   redis_data:
