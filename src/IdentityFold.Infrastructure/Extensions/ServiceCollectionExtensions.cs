@@ -42,6 +42,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IOidcClientRepository, OidcClientRepository>();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+        services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        services.AddSingleton<IJwtTokenService, JwtTokenService>();
 
         // OpenIddict
         services.AddOpenIddictConfig();
