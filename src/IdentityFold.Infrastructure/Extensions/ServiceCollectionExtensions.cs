@@ -2,6 +2,7 @@ using FreeSql;
 using IdentityFold.Application.Common.Interfaces;
 using IdentityFold.Domain.Interfaces;
 using IdentityFold.Infrastructure.Caching;
+using IdentityFold.Infrastructure.ExternalServices;
 using IdentityFold.Infrastructure.Identity;
 using IdentityFold.Infrastructure.Messaging;
 using IdentityFold.Infrastructure.Persistence;
@@ -44,6 +45,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
+
+        // Social Login Providers
+        services.AddHttpClient<DingTalkLoginProvider>();
+        services.AddHttpClient<WeComLoginProvider>();
+        services.AddHttpClient<FeishuLoginProvider>();
+        services.AddHttpClient<WeChatLoginProvider>();
+        services.AddHttpClient<GitHubLoginProvider>();
+        services.AddHttpClient<GoogleLoginProvider>();
 
         // OpenIddict
         services.AddOpenIddictConfig();
