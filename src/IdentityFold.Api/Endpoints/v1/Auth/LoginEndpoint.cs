@@ -21,9 +21,14 @@ public class LoginEndpoint : Endpoint<LoginRequest, LoginResponse>
 
     public override async Task HandleAsync(LoginRequest req, CancellationToken ct)
     {
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var userAgent = HttpContext.Request.Headers.UserAgent.ToString();
+
         var command = new Login.Command(
             req.Email,
-            req.Password
+            req.Password,
+            ipAddress,
+            userAgent
         );
 
         var result = await _mediator.Send(command, ct);
