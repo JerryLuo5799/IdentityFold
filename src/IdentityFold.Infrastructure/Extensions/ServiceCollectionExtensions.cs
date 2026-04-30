@@ -5,6 +5,7 @@ using IdentityFold.Infrastructure.Caching;
 using IdentityFold.Infrastructure.Identity;
 using IdentityFold.Infrastructure.Messaging;
 using IdentityFold.Infrastructure.Persistence;
+using IdentityFold.Infrastructure.Persistence.Repositories;
 using IdentityFold.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,7 @@ public static class ServiceCollectionExtensions
         // Services
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ILicenseService, LicenseService>();
+        services.AddScoped<IUserRepository, UserRepository>();
 
         // OpenIddict
         services.AddOpenIddictConfig();
