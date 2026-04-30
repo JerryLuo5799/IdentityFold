@@ -8,4 +8,5 @@ public interface IUserRepository
     Task<Guid> InsertAsync(User user, CancellationToken ct = default);
     Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<(List<User> Users, int Total)> GetPagedAsync(int page, int pageSize, string? keyword, CancellationToken ct = default);
+    Task UpdateAsync(User user, CancellationToken ct = default);
 }

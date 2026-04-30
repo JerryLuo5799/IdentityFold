@@ -34,4 +34,15 @@ public class InMemoryUserRepository : IUserRepository
         var users = query.Skip((page - 1) * pageSize).Take(pageSize).ToList();
         return Task.FromResult((users, total));
     }
+
+    public Task UpdateAsync(User user, CancellationToken ct = default)
+    {
+        var existing = _users.FirstOrDefault(u => u.Id == user.Id);
+        if (existing != null)
+        {
+            var index = _users.IndexOf(existing);
+            _users[index] = user;
+        }
+        return Task.CompletedTask;
+    }
 }
