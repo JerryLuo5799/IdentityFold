@@ -53,4 +53,9 @@ public class UserRepository : IUserRepository
 
         return (users, total);
     }
+
+    public async Task UpdateAsync(User user, CancellationToken ct = default)
+    {
+        await _freeSql.Update<User>(user.Id).SetSource(user).ExecuteAffrowsAsync(ct);
+    }
 }
