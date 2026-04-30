@@ -1,6 +1,6 @@
 using DotNet.Testcontainers.Builders;
 using FreeSql;
-using Testcontainers.PostgreSql;
+using Testcontainers.MySql;
 using IdentityFold.Application.Common.Interfaces;
 using IdentityFold.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -11,23 +11,24 @@ namespace IdentityFold.IntegrationTests;
 
 public class TestFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres;
+    private readonly MySqlContainer _mysql;
     private WebApplicationFactory<Program> _factory = null!;
     private IFreeSql _freeSql = null!;
 
     public TestFixture()
     {
-        _postgres = new PostgreSqlBuilder("postgres:16-alpine")
+        _mysql = new MySqlBuilder("mysql:8.0")
             .WithDatabase("identityfold_test")
-            .WithUsername("postgres")
-            .WithPassword("postgres")
-            .WithPortBinding(5432, true)
+            .WithUsername("root")
+            .WithPassword("1@yicall.com")
+            .WithPortBinding(3306, true)
+            .WithEnvironment("MYSQL_ROOT_PASSWORD", "1@yicall.com")
             .Build();
     }
 
     public async Task InitializeAsync()
     {
-        await _postgres.StartAsync();
+        await _mysql.StartAsync();
 
         _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -38,7 +39,7 @@ public class TestFixture : IAsyncLifetime
                     services.AddSingleton<IFreeSql>(sp =>
                     {
                         return new FreeSqlBuilder()
-                            .UseConnectionString(FreeSql.DataType.PostgreSQL, _postgres.GetConnectionString())
+                            .UseConnectionString(FreeSql.DataType.MySql, _mysql.GetConnectionString())
                             .UseAutoSyncStructure(true)
                             .Build();
                     });
@@ -52,7 +53,7 @@ public class TestFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await _factory.DisposeAsync();
-        await _postgres.DisposeAsync();
+        await _mysql.DisposeAsync();
     }
 
     public HttpClient CreateClient() => _factory.CreateClient();
