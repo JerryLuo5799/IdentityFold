@@ -41,6 +41,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IOidcClientRepository, OidcClientRepository>();
+        services.AddScoped<IDepartmentRepository, DepartmentRepository>();
 
         // OpenIddict
         services.AddOpenIddictConfig();
