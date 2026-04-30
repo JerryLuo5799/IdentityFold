@@ -1,0 +1,138 @@
+@page "/users"
+@using IdentityFold.Application.Common.Interfaces
+@using IdentityFold.Domain.Entities
+
+<PageTitle>用户管理 - IdentityFold</PageTitle>
+
+<div style="padding: 24px;">
+    <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
+        <h1>用户管理</h1>
+        <button style="padding: 8px 16px; background: #1890ff; color: white; border: none; border-radius: 4px; cursor: pointer;" @onclick="ShowCreateModal">
+            创建用户
+        </button>
+    </div>
+    
+    @if (_loading)
+    {
+        <p>加载中...</p>
+    }
+    else
+    {
+        <table style="width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+            <thead>
+                <tr style="background: #fafafa;">
+                    <th style="padding: 12px 16px; text-align: left; border-bottom: 1px solid #f0f0f0;">用户名</th>
+                    <th style="padding: 12px 16px; text-align: left; border-bottom: 1px solid #f0f0f0;">邮箱</th>
+                    <th style="padding: 12px 16px; text-align: left; border-bottom: 1px solid #f0f0f0;">手机号</th>
+                    <th style="padding: 12px 16px; text-align: left; border-bottom: 1px solid #f0f0f0;">状态</th>
+                    <th style="padding: 12px 16px; text-align: left; border-bottom: 1px solid #f0f0f0;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in _users)
+                {
+                    <tr>
+                        <td style="padding: 12px 16px; border-bottom: 1px solid #f0f0f0;">@user.Username</td>
+                        <td style="padding: 12px 16px; border-bottom: 1px solid #f0f0f0;">@user.Email</td>
+                        <td style="padding: 12px 16px; border-bottom: 1px solid #f0f0f0;">@user.Phone</td>
+                        <td style="padding: 12px 16px; border-bottom: 1px solid #f0f0f0;">
+                            @if (user.Status == "Active")
+                            {
+                                <span style="color: #52c41a;">启用</span>
+                            }
+                            else
+                            {
+                                <span style="color: #ff4d4f;">禁用</span>
+                            }
+                        </td>
+                        <td style="padding: 12px 16px; border-bottom: 1px solid #f0f0f0;">
+                            <button style="padding: 4px 8px; margin-right: 8px; background: #1890ff; color: white; border: none; border-radius: 4px; cursor: pointer;" @onclick="() => EditUser(user.Id)">编辑</button>
+                            @if (user.Status == "Active")
+                            {
+                                <button style="padding: 4px 8px; background: #ff4d4f; color: white; border: none; border-radius: 4px; cursor: pointer;" @onclick="() => DisableUser(user.Id)">禁用</button>
+                            }
+                            else
+                            {
+                                <button style="padding: 4px 8px; background: #52c41a; color: white; border: none; border-radius: 4px; cursor: pointer;" @onclick="() => EnableUser(user.Id)">启用</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private List<UserDto> _users = new();
+    private bool _loading;
+
+    [Inject]
+    private IUserRepository UserRepository { get; set; } = default!;
+
+    [Inject]
+    private IPasswordHasher PasswordHasher { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsers();
+    }
+
+    private async Task LoadUsers()
+    {
+        _loading = true;
+        var result = await UserRepository.GetPagedAsync(1, 50, null);
+        _users = result.Users.Select(u => new UserDto
+        {
+            Id = u.Id,
+            Username = u.Username,
+            Email = u.Email,
+            Phone = u.Phone,
+            Status = u.Status.ToString(),
+            CreatedAt = u.CreatedAt
+        }).ToList();
+        _loading = false;
+    }
+
+    private void ShowCreateModal()
+    {
+        // TODO: Implement create modal
+    }
+
+    private void EditUser(Guid id)
+    {
+        // TODO: Navigate to user edit page
+    }
+
+    private async Task DisableUser(Guid id)
+    {
+        var user = await UserRepository.GetByIdAsync(id);
+        if (user != null)
+        {
+            user.Disable();
+            await UserRepository.UpdateAsync(user);
+            await LoadUsers();
+        }
+    }
+
+    private async Task EnableUser(Guid id)
+    {
+        var user = await UserRepository.GetByIdAsync(id);
+        if (user != null)
+        {
+            user.Enable();
+            await UserRepository.UpdateAsync(user);
+            await LoadUsers();
+        }
+    }
+
+    private class UserDto
+    {
+        public Guid Id { get; set; }
+        public string Username { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string? Phone { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+    }
+}
