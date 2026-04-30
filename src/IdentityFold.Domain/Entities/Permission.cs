@@ -9,6 +9,7 @@ public class Permission
     public string Code { get; private set; } = string.Empty;
     public string? Description { get; private set; }
     public Guid? ApplicationId { get; private set; }
+    public DateTime CreatedAt { get; private set; }
 
     private Permission() { }
 
@@ -26,7 +27,8 @@ public class Permission
             Name = name,
             Code = code,
             Description = description,
-            ApplicationId = applicationId
+            ApplicationId = applicationId,
+            CreatedAt = DateTime.UtcNow
         };
     }
 }
