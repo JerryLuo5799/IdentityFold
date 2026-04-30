@@ -65,6 +65,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWebhookLogRepository, WebhookLogRepository>();
         services.AddScoped<ILicenseRepository, LicenseRepository>();
         
+        // Phase 3 Repositories
+        services.AddScoped<IUserLifecycleRepository, UserLifecycleRepository>();
+        services.AddScoped<IApprovalWorkflowRepository, ApprovalWorkflowRepository>();
+        services.AddScoped<IApprovalRequestRepository, ApprovalRequestRepository>();
+        services.AddScoped<IApprovalHistoryRepository, ApprovalHistoryRepository>();
+        
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddSingleton<ITotpService, TotpService>();
