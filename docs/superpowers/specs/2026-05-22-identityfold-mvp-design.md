@@ -143,134 +143,173 @@ OpenIddict 官方仅提供 EF Core Store，本项目自实现 FreeSQL Store 以�
 
 ## 五、数据库模型
 
-### 5.1 实体清单
+### 5.1 命名规范
+
+| 层面 | 规范 | 示例 |
+|------|------|------|
+| 表名 | 全小写 + 下划线 | `user_roles` |
+| 字段名 | 全小写 + 下划线 | `department_id` |
+| C# 实体类名 | PascalCase | `UserRole` |
+| C# 属性名 | PascalCase | `DepartmentId` |
+
+FreeSQL 通过 `[Table(Name = "user_roles")]` 和 `[Column(Name = "department_id")]` 做映射。
+
+### 5.2 主键策略
+
+所有表使用**雪花 ID（Snowflake ID）**，类型为 `long`（数据库 `bigint`）。
+
+- 有序、时间戳组成，索引性能优于 GUID
+- 分布式安全，无中心计数器依赖
+- FreeSQL 内置雪花 ID 生成支持
+
+### 5.3 公共审计字段
+
+**所有业务表**统一包含以下三个字段：
+
+| 字段名（DB）| 属性名（C#）| 类型 | 说明 |
+|------------|------------|------|------|
+| `created_by` | `CreatedBy` | long? | 创建人 ID，系统自动写入时为 null |
+| `created_by_name` | `CreatedByName` | string? | 创建人姓名（冗余存储，防止用户改名后日志失真）|
+| `created_at` | `CreatedAt` | DateTime | 创建时间 |
+
+> `LoginLogs` 的 `created_by` / `created_by_name` 与 `user_id` / `username` 语义重合（登录行为的发起人即记录的创建人），实体中保留统一字段，写入时同步赋值。
+
+### 5.4 实体清单
 
 ```
-Users
-Departments
-Applications（业务扩展表，关联 OpenIddict 内部表）
-Roles
-Permissions
-RolePermissions
-UserRoles
-UserPermissions
-LoginLogs
+users
+departments
+applications
+roles
+permissions
+role_permissions
+user_roles
+user_permissions
+login_logs
 
 OpenIddict 内部表（由 FreeSQL Store 管理）：
-  OidcApplications
-  OidcAuthorizations
-  OidcTokens
-  OidcScopes
+  oidc_applications
+  oidc_authorizations
+  oidc_tokens
+  oidc_scopes
 ```
 
-### 5.2 实体详情
+### 5.5 实体详情
 
-**Users**
+> 以下用「属性名（字段名）」格式列出，公共审计字段不重复列出。
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| Id | Guid | 主键 |
-| Username | string | 唯一 |
-| Email | string | 唯一 |
-| PhoneNumber | string | 可空 |
-| PasswordHash | string | BCrypt |
-| EmployeeId | string | 员工编号，可空 |
-| DepartmentId | Guid? | 所属部门 |
-| Status | enum | Active / Disabled / Locked |
-| FailedLoginCount | int | 连续登录失败次数 |
-| LockoutUntil | DateTime? | 锁定到期时间 |
-| CreatedAt | DateTime | |
-| UpdatedAt | DateTime | |
+**users**
 
-**Departments**
+| 属性名（字段名）| 类型 | 说明 |
+|----------------|------|------|
+| Id（`id`）| long | 主键，雪花 ID |
+| Username（`username`）| string | 唯一 |
+| Email（`email`）| string | 唯一 |
+| PhoneNumber（`phone_number`）| string? | 可空 |
+| PasswordHash（`password_hash`）| string | BCrypt |
+| EmployeeId（`employee_id`）| string? | 员工编号，可空 |
+| DepartmentId（`department_id`）| long? | 所属部门 |
+| Status（`status`）| enum | Active / Disabled / Locked |
+| FailedLoginCount（`failed_login_count`）| int | 连续登录失败次数 |
+| LockoutUntil（`lockout_until`）| DateTime? | 锁定到期时间 |
+| UpdatedAt（`updated_at`）| DateTime | 最后修改时间 |
+| + 公共审计字段 | | |
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| Id | Guid | 主键 |
-| Name | string | 部门名称 |
-| Code | string | 部门编码 |
-| ParentId | Guid? | 直属父部门（null = 根节点）|
-| Path | string | ID 路径：`/rootId/.../selfId/`，用于子树查询 |
-| Level | int | 层级深度，根节点 = 0 |
-| LeaderId | Guid? | 部门负责人 |
-| OrderIndex | int | 同级排序 |
+**departments**
 
-> 查询某部门及所有子孙：`WHERE Path LIKE '/deptId/%'`  
+| 属性名（字段名）| 类型 | 说明 |
+|----------------|------|------|
+| Id（`id`）| long | 主键，雪花 ID |
+| Name（`name`）| string | 部门名称 |
+| Code（`code`）| string | 部门编码 |
+| ParentId（`parent_id`）| long? | 直属父部门，null = 根节点 |
+| Path（`path`）| string | ID 路径：`/rootId/.../selfId/`，用于子树查询 |
+| Level（`level`）| int | 层级深度，根节点 = 0 |
+| LeaderId（`leader_id`）| long? | 部门负责人 |
+| OrderIndex（`order_index`）| int | 同级排序 |
+| + 公共审计字段 | | |
+
+> 查询某部门及所有子孙：`WHERE path LIKE '/deptId/%'`  
 > 名称面包屑在应用层动态生成，不存储名称路径
 
-**Applications**
+**applications**
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| Id | Guid | 主键 |
-| Name | string | 应用名称 |
-| Description | string | 可空 |
-| IconUrl | string | 可空 |
-| Status | enum | Active / Disabled / Maintenance |
-| OpenIddictApplicationId | string | 关联 OpenIddict 内部表 |
-| CreatedAt | DateTime | |
+| 属性名（字段名）| 类型 | 说明 |
+|----------------|------|------|
+| Id（`id`）| long | 主键，雪花 ID |
+| Name（`name`）| string | 应用名称 |
+| Description（`description`）| string? | 可空 |
+| IconUrl（`icon_url`）| string? | 可空 |
+| Status（`status`）| enum | Active / Disabled / Maintenance |
+| OpenIddictApplicationId（`openiddict_application_id`）| string | 关联 OpenIddict 内部表 |
+| + 公共审计字段 | | |
 
-**Roles**
+**roles**
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| Id | Guid | 主键 |
-| Name | string | |
-| Code | string | 唯一编码 |
-| Description | string | 可空 |
-| ApplicationId | Guid? | null = 全局角色，有值 = 应用角色 |
-| ParentRoleId | Guid? | 角色继承 |
+| 属性名（字段名）| 类型 | 说明 |
+|----------------|------|------|
+| Id（`id`）| long | 主键，雪花 ID |
+| Name（`name`）| string | |
+| Code（`code`）| string | 唯一编码 |
+| Description（`description`）| string? | 可空 |
+| ApplicationId（`application_id`）| long? | null = 全局角色，有值 = 应用角色 |
+| ParentRoleId（`parent_role_id`）| long? | 角色继承 |
+| + 公共审计字段 | | |
 
-**Permissions**
+**permissions**
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| Id | Guid | 主键 |
-| ApplicationId | Guid | 所属应用 |
-| Resource | string | 资源名，如 `Order` |
-| Action | string | 操作名，如 `View` |
-| Code | string | 唯一编码，如 `order:view` |
-| GroupName | string | 分组显示用 |
+| 属性名（字段名）| 类型 | 说明 |
+|----------------|------|------|
+| Id（`id`）| long | 主键，雪花 ID |
+| ApplicationId（`application_id`）| long | 所属应用 |
+| Resource（`resource`）| string | 资源名，如 `Order` |
+| Action（`action`）| string | 操作名，如 `View` |
+| Code（`code`）| string | 唯一编码，如 `order:view` |
+| GroupName（`group_name`）| string? | 分组显示用 |
+| + 公共审计字段 | | |
 
-**RolePermissions**
+**role_permissions**
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| RoleId | Guid | 联合主键 |
-| PermissionId | Guid | 联合主键 |
+| 属性名（字段名）| 类型 | 说明 |
+|----------------|------|------|
+| RoleId（`role_id`）| long | 联合主键 |
+| PermissionId（`permission_id`）| long | 联合主键 |
+| + 公共审计字段 | | |
 
-**UserRoles**
+**user_roles**
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| Id | Guid | 主键（独立 Id，支持同一用户多次分配同一角色不同有效期）|
-| UserId | Guid | |
-| RoleId | Guid | |
-| ExpiresAt | DateTime? | 可空，Pro 功能预留（角色有效期）|
-| Conditions | JSON? | 可空，**ABAC 扩展点**，MVP 始终为 null |
+| 属性名（字段名）| 类型 | 说明 |
+|----------------|------|------|
+| Id（`id`）| long | 主键，雪花 ID |
+| UserId（`user_id`）| long | |
+| RoleId（`role_id`）| long | |
+| ExpiresAt（`expires_at`）| DateTime? | 可空，Pro 功能预留（角色有效期）|
+| Conditions（`conditions`）| string? | JSON，**ABAC 扩展点**，MVP 始终为 null |
+| + 公共审计字段 | | |
 
-**UserPermissions**
+**user_permissions**
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| Id | Guid | 主键 |
-| UserId | Guid | |
-| PermissionId | Guid | |
-| ExpiresAt | DateTime? | 可空 |
+| 属性名（字段名）| 类型 | 说明 |
+|----------------|------|------|
+| Id（`id`）| long | 主键，雪花 ID |
+| UserId（`user_id`）| long | |
+| PermissionId（`permission_id`）| long | |
+| ExpiresAt（`expires_at`）| DateTime? | 可空 |
+| + 公共审计字段 | | |
 
-**LoginLogs**
+**login_logs**
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| Id | Guid | 主键 |
-| UserId | Guid? | 可空（登录失败时可能无 UserId）|
-| Username | string | 直接存储，防止用户删除后日志丢失 |
-| ApplicationId | Guid? | 来自哪个应用的登录 |
-| IpAddress | string | |
-| UserAgent | string | |
-| Status | enum | Success / Failed / Locked |
-| FailureReason | string | 可空 |
-| CreatedAt | DateTime | |
+| 属性名（字段名）| 类型 | 说明 |
+|----------------|------|------|
+| Id（`id`）| long | 主键，雪花 ID |
+| UserId（`user_id`）| long? | 可空（登录失败时用户可能不存在）|
+| Username（`username`）| string | 直接存储，防止用户删除后日志失真 |
+| ApplicationId（`application_id`）| long? | 来自哪个应用的登录 |
+| IpAddress（`ip_address`）| string | |
+| UserAgent（`user_agent`）| string | |
+| Status（`status`）| enum | Success / Failed / Locked |
+| FailureReason（`failure_reason`）| string? | 可空 |
+| + 公共审计字段（created_by 同 user_id）| | |
 
 ### 5.3 权限计算规则
 
