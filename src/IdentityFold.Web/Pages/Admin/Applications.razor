@@ -10,6 +10,7 @@
 
 <Table TItem="Application" DataSource="apps" Loading="loading" @bind-PageIndex="pageIndex" @bind-PageSize="pageSize" Total="total" OnPageIndexChange="LoadApps" Class="mt-3">
     <PropertyColumn Property="a => a.Name" Title="应用名称" />
+    <PropertyColumn Property="a => a.OpenIddictApplicationId" Title="Client ID" />
     <PropertyColumn Property="a => a.Description" Title="描述" />
     <PropertyColumn Property="a => a.Status" Title="状态">
         @if (context.Status == ApplicationStatus.Active)
