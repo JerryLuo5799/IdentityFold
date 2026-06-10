@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/IdentityFold.Core/IdentityFold.Core.csproj" />
+    <Project Path="src/IdentityFold.Infrastructure/IdentityFold.Infrastructure.csproj" />
+    <Project Path="src/IdentityFold.OpenApi/IdentityFold.OpenApi.csproj" />
+    <Project Path="src/IdentityFold.Web/IdentityFold.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/IdentityFold.Core.Tests/IdentityFold.Core.Tests.csproj" />
+    <Project Path="tests/IdentityFold.Integration.Tests/IdentityFold.Integration.Tests.csproj" />
+  </Folder>
+</Solution>
