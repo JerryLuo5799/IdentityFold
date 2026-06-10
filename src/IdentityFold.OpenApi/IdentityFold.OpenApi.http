@@ -1,0 +1,6 @@
+@IdentityFold.OpenApi_HostAddress = http://localhost:5232
+
+GET {{IdentityFold.OpenApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
