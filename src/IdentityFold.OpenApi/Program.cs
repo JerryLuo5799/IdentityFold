@@ -37,3 +37,5 @@ app.MapUserEndpoints();
 app.MapPermissionEndpoints();
 
 app.Run();
+
+public partial class Program { }
