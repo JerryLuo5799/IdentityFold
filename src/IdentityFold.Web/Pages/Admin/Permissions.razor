@@ -1,0 +1,146 @@
+@page "/admin/permissions"
+@attribute [Authorize]
+@inject IPermissionRepository PermRepo
+@inject IApplicationRepository AppRepo
+@inject IFreeSql Db
+@inject IMessageService Message
+
+<h2>权限管理</h2>
+
+<Button Type="@ButtonType.Primary" OnClick="ShowModal">新增权限</Button>
+
+<Table TItem="Permission" DataSource="permissions" Loading="loading" @bind-PageIndex="pageIndex" @bind-PageSize="pageSize" Total="total" OnPageIndexChange="LoadPermissions" Class="mt-3">
+    <PropertyColumn Property="p => p.Code" Title="权限编码" />
+    <PropertyColumn Property="p => p.Resource" Title="资源" />
+    <PropertyColumn Property="p => p.Action" Title="操作" />
+    <PropertyColumn Property="p => p.GroupName" Title="分组" />
+    <PropertyColumn Property="p => p.ApplicationId" Title="所属应用">
+        @{
+            var app = applications.FirstOrDefault(a => a.Id == context.ApplicationId);
+        }
+        @(app?.Name ?? $"应用 {context.ApplicationId}")
+    </PropertyColumn>
+    <ActionColumn Title="操作">
+        <Button Type="@ButtonType.Link" Danger OnClick="() => DeletePerm(context.Id)">删除</Button>
+    </ActionColumn>
+</Table>
+
+<Modal Title="新增权限" @bind-Visible="modalVisible" OnOk="OnModalOk" ConfirmLoading="modalLoading">
+    <Form Model="modalModel" LabelColSpan="4" WrapperColSpan="16">
+        <ChildContent Context="modalFormContext">
+            <FormItem Label="所属应用" Required>
+                <Select TItemValue="long" TItem="Application" @bind-Value="modalModel.ApplicationId" Placeholder="选择应用">
+                    @foreach (var app in applications)
+                    {
+                        <SelectOption TItemValue="long" TItem="Application" Value="app.Id" Label="@app.Name">@app.Name</SelectOption>
+                    }
+                </Select>
+            </FormItem>
+            <FormItem Label="资源名" Required>
+                <Input @bind-Value="modalModel.Resource" />
+            </FormItem>
+            <FormItem Label="操作名" Required>
+                <Input @bind-Value="modalModel.Action" />
+            </FormItem>
+            <FormItem Label="权限编码" Required>
+                <Input @bind-Value="modalModel.Code" />
+            </FormItem>
+            <FormItem Label="分组">
+                <Input @bind-Value="modalModel.GroupName" />
+            </FormItem>
+        </ChildContent>
+    </Form>
+</Modal>
+
+@code {
+    private List<Permission> permissions = new();
+    private List<Application> applications = new();
+    private bool loading = false;
+    private int pageIndex = 1;
+    private int pageSize = 10;
+    private int total = 0;
+
+    private bool modalVisible = false;
+    private bool modalLoading = false;
+    private Permission modalModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var appResult = await AppRepo.ListAsync(1, 1000);
+            applications = appResult.Items;
+        }
+        catch
+        {
+            Message.Error("加载应用数据失败");
+        }
+        await LoadPermissions();
+    }
+
+    private async Task LoadPermissions()
+    {
+        loading = true;
+        try
+        {
+            var result = await PermRepo.ListAsync(pageIndex, pageSize);
+            permissions = result.Items;
+            total = (int)result.Total;
+        }
+        catch
+        {
+            Message.Error("加载数据失败");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void ShowModal()
+    {
+        modalModel = new Permission();
+        modalVisible = true;
+    }
+
+    private async Task OnModalOk()
+    {
+        modalLoading = true;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(modalModel.Resource) || string.IsNullOrWhiteSpace(modalModel.Action) || string.IsNullOrWhiteSpace(modalModel.Code))
+            {
+                Message.Error("请填写必填项");
+                modalLoading = false;
+                return;
+            }
+
+            await PermRepo.CreateAsync(modalModel);
+            Message.Success("创建成功");
+            modalVisible = false;
+            await LoadPermissions();
+        }
+        catch
+        {
+            Message.Error("创建失败");
+        }
+        finally
+        {
+            modalLoading = false;
+        }
+    }
+
+    private async Task DeletePerm(long id)
+    {
+        try
+        {
+            await PermRepo.DeleteAsync(id);
+            Message.Success("删除成功");
+            await LoadPermissions();
+        }
+        catch
+        {
+            Message.Error("删除失败");
+        }
+    }
+}

@@ -1,4 +1,7 @@
 using System.Security.Claims;
+using IdentityFold.Core.Entities;
+using IdentityFold.Core.Enums;
+using IdentityFold.Core.Interfaces.Repositories;
 using IdentityFold.Core.Interfaces.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -10,7 +13,13 @@ namespace IdentityFold.Web.Pages;
 public class LoginModel : PageModel
 {
     private readonly IAuthService _auth;
-    public LoginModel(IAuthService auth) => _auth = auth;
+    private readonly ILoginLogRepository _logRepo;
+
+    public LoginModel(IAuthService auth, ILoginLogRepository logRepo)
+    {
+        _auth = auth;
+        _logRepo = logRepo;
+    }
 
     [BindProperty] public string Username { get; set; } = string.Empty;
     public string? ErrorMessage { get; set; }
@@ -22,7 +31,29 @@ public class LoginModel : PageModel
     {
         ReturnUrl = returnUrl ?? "/";
         var user = await _auth.ValidateCredentialsAsync(Username, password);
-        if (user is null) { ErrorMessage = "用户名或密码错误"; return Page(); }
+
+        if (user is null)
+        {
+            ErrorMessage = "用户名或密码错误";
+            await _logRepo.CreateAsync(new LoginLog
+            {
+                Username = Username,
+                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                UserAgent = Request.Headers.UserAgent.ToString(),
+                Status = LoginStatus.Failed,
+                FailureReason = "用户名或密码错误"
+            });
+            return Page();
+        }
+
+        await _logRepo.CreateAsync(new LoginLog
+        {
+            UserId = user.Id,
+            Username = user.Username,
+            IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            UserAgent = Request.Headers.UserAgent.ToString(),
+            Status = LoginStatus.Success
+        });
 
         var claims = new[]
         {

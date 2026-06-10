@@ -1,0 +1,96 @@
+@page "/admin/login-logs"
+@attribute [Authorize]
+@inject ILoginLogRepository LogRepo
+@inject IUserRepository UserRepo
+
+<h2>登录日志</h2>
+
+<div class="mt-3">
+    <Select TItemValue="long?" TItem="User" @bind-Value="selectedUserId" Placeholder="全部用户" AllowClear Class="mr-2" Style="width: 200px;">
+        <SelectOption TItemValue="long?" TItem="User" Value="null" Label="全部用户">全部用户</SelectOption>
+        @foreach (var user in users)
+        {
+            <SelectOption TItemValue="long?" TItem="User" Value="user.Id" Label="@user.Username">@user.Username</SelectOption>
+        }
+    </Select>
+    <Button Type="@ButtonType.Primary" OnClick="LoadLogs">查询</Button>
+</div>
+
+<Table TItem="LoginLog" DataSource="logs" Loading="loading" @bind-PageIndex="pageIndex" @bind-PageSize="pageSize" Total="total" OnPageIndexChange="LoadLogs" Class="mt-3">
+    <PropertyColumn Property="l => l.Username" Title="用户名" />
+    <PropertyColumn Property="l => l.IpAddress" Title="IP地址" />
+    <PropertyColumn Property="l => l.UserAgent" Title="浏览器">
+        @if (context.UserAgent.Length > 30)
+        {
+            <Tooltip Title="@context.UserAgent">
+                <span>@(context.UserAgent.Substring(0, 30))...</span>
+            </Tooltip>
+        }
+        else
+        {
+            <span>@context.UserAgent</span>
+        }
+    </PropertyColumn>
+    <PropertyColumn Property="l => l.Status" Title="状态">
+        @if (context.Status == LoginStatus.Success)
+        {
+            <Tag Color="TagColor.Green">成功</Tag>
+        }
+        else if (context.Status == LoginStatus.Failed)
+        {
+            <Tag Color="TagColor.Red">失败</Tag>
+        }
+        else
+        {
+            <Tag Color="TagColor.Orange">锁定</Tag>
+        }
+    </PropertyColumn>
+    <PropertyColumn Property="l => l.FailureReason" Title="说明" />
+    <PropertyColumn Property="l => l.CreatedAt" Title="时间" Format="yyyy-MM-dd HH:mm:ss" />
+</Table>
+
+@code {
+    private List<LoginLog> logs = new();
+    private List<User> users = new();
+    private bool loading = false;
+    private long? selectedUserId = null;
+    private int pageIndex = 1;
+    private int pageSize = 10;
+    private int total = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsers();
+        await LoadLogs();
+    }
+
+    private async Task LoadUsers()
+    {
+        try
+        {
+            var result = await UserRepo.ListAsync(1, 1000);
+            users = result.Items;
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task LoadLogs()
+    {
+        loading = true;
+        try
+        {
+            var result = await LogRepo.ListAsync(pageIndex, pageSize, selectedUserId);
+            logs = result.Items;
+            total = (int)result.Total;
+        }
+        catch
+        {
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

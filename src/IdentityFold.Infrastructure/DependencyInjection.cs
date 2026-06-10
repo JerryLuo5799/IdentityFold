@@ -31,9 +31,14 @@ public static class DependencyInjection
         services.AddSingleton(freeSql);
 
         // Repositories
-        services.AddScoped<IUserRepository,       UserRepository>();
-        services.AddScoped<IDepartmentRepository, DepartmentRepository>();
-        services.AddScoped<ILoginLogRepository,   LoginLogRepository>();
+        services.AddScoped<IUserRepository,              UserRepository>();
+        services.AddScoped<IDepartmentRepository,        DepartmentRepository>();
+        services.AddScoped<ILoginLogRepository,          LoginLogRepository>();
+        services.AddScoped<IRoleRepository,              RoleRepository>();
+        services.AddScoped<IPermissionRepository,        PermissionRepository>();
+        services.AddScoped<IApplicationRepository,       ApplicationRepository>();
+        services.AddScoped<IUserRoleRepository,          UserRoleRepository>();
+        services.AddScoped<IUserPermissionRepository,    UserPermissionRepository>();
 
         // OpenIddict stores (registered as scoped for DI compatibility)
         services.AddScoped<FreeSqlApplicationStore>();
@@ -46,6 +51,7 @@ public static class DependencyInjection
 
         // Auth
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IPermissionService, PermissionService>();
 
         return services;
     }

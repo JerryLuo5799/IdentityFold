@@ -1,0 +1,81 @@
+@page "/admin/roles"
+@attribute [Authorize]
+@inject IRoleRepository RoleRepo
+@inject NavigationManager Navigation
+@inject IMessageService Message
+
+<h2>角色管理</h2>
+
+<Button Type="@ButtonType.Primary" OnClick="() => NavigateToEdit(0)">新增角色</Button>
+
+<Table TItem="Role" DataSource="roles" Loading="loading" @bind-PageIndex="pageIndex" @bind-PageSize="pageSize" Total="total" OnPageIndexChange="LoadRoles" Class="mt-3">
+    <PropertyColumn Property="r => r.Name" Title="角色名称" />
+    <PropertyColumn Property="r => r.Code" Title="编码" />
+    <PropertyColumn Property="r => r.Description" Title="描述" />
+    <PropertyColumn Property="r => r.ApplicationId" Title="应用范围">
+        @if (context.ApplicationId.HasValue)
+        {
+            <span>应用 @context.ApplicationId.Value</span>
+        }
+        else
+        {
+            <span>全局</span>
+        }
+    </PropertyColumn>
+    <PropertyColumn Property="r => r.CreatedAt" Title="创建时间" Format="yyyy-MM-dd HH:mm" />
+    <ActionColumn Title="操作">
+        <Button Type="@ButtonType.Link" OnClick="() => NavigateToEdit(context.Id)">编辑</Button>
+        <Button Type="@ButtonType.Link" Danger OnClick="() => DeleteRole(context.Id)">删除</Button>
+    </ActionColumn>
+</Table>
+
+@code {
+    private List<Role> roles = new();
+    private bool loading = false;
+    private int pageIndex = 1;
+    private int pageSize = 10;
+    private int total = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRoles();
+    }
+
+    private async Task LoadRoles()
+    {
+        loading = true;
+        try
+        {
+            var result = await RoleRepo.ListAsync(pageIndex, pageSize);
+            roles = result.Items;
+            total = (int)result.Total;
+        }
+        catch
+        {
+            Message.Error("加载数据失败");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void NavigateToEdit(long id)
+    {
+        Navigation.NavigateTo($"/admin/roles/edit/{id}");
+    }
+
+    private async Task DeleteRole(long id)
+    {
+        try
+        {
+            await RoleRepo.DeleteAsync(id);
+            Message.Success("删除成功");
+            await LoadRoles();
+        }
+        catch
+        {
+            Message.Error("删除失败");
+        }
+    }
+}
