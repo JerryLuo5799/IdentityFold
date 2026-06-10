@@ -114,11 +114,10 @@ public class FreeSqlApplicationStore : IOpenIddictApplicationStore<OidcApplicati
         Func<IQueryable<OidcApplication>, TState, IQueryable<TResult>> q, TState state,
         [EnumeratorCancellation] CancellationToken ct) { yield break; }
 
-    public async ValueTask<TResult> GetAsync<TState, TResult>(
+    public async ValueTask<TResult?> GetAsync<TState, TResult>(
         Func<IQueryable<OidcApplication>, TState, IQueryable<TResult>> query, TState state, CancellationToken ct)
     {
-        var result = await query(_db.Select<OidcApplication>().AsQueryable(), state).FirstOrDefaultAsync(ct);
-        return result!;
+        return await query(_db.Select<OidcApplication>().AsQueryable(), state).FirstOrDefaultAsync(ct);
     }
 
     public ValueTask SetApplicationTypeAsync(OidcApplication a, string? v, CancellationToken ct) { a.ApplicationType = v; return default; }

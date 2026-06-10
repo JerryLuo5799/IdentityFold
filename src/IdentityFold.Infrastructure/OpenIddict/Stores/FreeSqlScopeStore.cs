@@ -37,7 +37,7 @@ public class FreeSqlScopeStore : IOpenIddictScopeStore<OidcScope>
 
     public ValueTask<string?> GetDescriptionAsync(OidcScope s, CancellationToken ct) => new(s.Description);
     public ValueTask<string?> GetDisplayNameAsync(OidcScope s, CancellationToken ct) => new(s.DisplayName);
-    public ValueTask<string?> GetIdAsync(OidcScope s, CancellationToken ct) => new(s.Id.ToString());
+    public ValueTask<string?> GetIdAsync(OidcScope s, CancellationToken ct) => new(s.Id.ToString(CultureInfo.InvariantCulture));
     public ValueTask<string?> GetNameAsync(OidcScope s, CancellationToken ct) => new(s.Name);
 
     public ValueTask<ImmutableDictionary<CultureInfo, string>> GetDescriptionsAsync(OidcScope s, CancellationToken ct)
@@ -59,11 +59,10 @@ public class FreeSqlScopeStore : IOpenIddictScopeStore<OidcScope>
 
     public async IAsyncEnumerable<TResult> ListAsync<TState, TResult>(Func<IQueryable<OidcScope>, TState, IQueryable<TResult>> q, TState state, [EnumeratorCancellation] CancellationToken ct) { yield break; }
 
-    public async ValueTask<TResult> GetAsync<TState, TResult>(
+    public async ValueTask<TResult?> GetAsync<TState, TResult>(
         Func<IQueryable<OidcScope>, TState, IQueryable<TResult>> query, TState state, CancellationToken ct)
     {
-        var result = await query(_db.Select<OidcScope>().AsQueryable(), state).FirstOrDefaultAsync(ct);
-        return result!;
+        return await query(_db.Select<OidcScope>().AsQueryable(), state).FirstOrDefaultAsync(ct);
     }
 
     public ValueTask SetDescriptionAsync(OidcScope s, string? v, CancellationToken ct) { s.Description = v; return default; }

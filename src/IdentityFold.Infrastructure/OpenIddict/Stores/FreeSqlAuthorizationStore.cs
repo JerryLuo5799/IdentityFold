@@ -46,7 +46,7 @@ public class FreeSqlAuthorizationStore : IOpenIddictAuthorizationStore<OidcAutho
     public ValueTask<string?> GetApplicationIdAsync(OidcAuthorization a, CancellationToken ct) => new(a.ApplicationId?.ToString());
     public ValueTask<DateTimeOffset?> GetCreationDateAsync(OidcAuthorization a, CancellationToken ct) => new(a.CreationDate.HasValue ? new DateTimeOffset(a.CreationDate.Value) : null);
     public ValueTask<DateTimeOffset?> GetExpirationDateAsync(OidcAuthorization a, CancellationToken ct) => new(a.ExpirationDate.HasValue ? new DateTimeOffset(a.ExpirationDate.Value) : null);
-    public ValueTask<string?> GetIdAsync(OidcAuthorization a, CancellationToken ct) => new(a.Id.ToString());
+    public ValueTask<string?> GetIdAsync(OidcAuthorization a, CancellationToken ct) => new(a.Id.ToString(CultureInfo.InvariantCulture));
     public ValueTask<string?> GetStatusAsync(OidcAuthorization a, CancellationToken ct) => new(a.Status);
     public ValueTask<string?> GetSubjectAsync(OidcAuthorization a, CancellationToken ct) => new(a.Subject);
     public ValueTask<string?> GetTypeAsync(OidcAuthorization a, CancellationToken ct) => new(a.Type);
@@ -64,11 +64,10 @@ public class FreeSqlAuthorizationStore : IOpenIddictAuthorizationStore<OidcAutho
 
     public async IAsyncEnumerable<TResult> ListAsync<TState, TResult>(Func<IQueryable<OidcAuthorization>, TState, IQueryable<TResult>> q, TState state, [EnumeratorCancellation] CancellationToken ct) { yield break; }
 
-    public async ValueTask<TResult> GetAsync<TState, TResult>(
+    public async ValueTask<TResult?> GetAsync<TState, TResult>(
         Func<IQueryable<OidcAuthorization>, TState, IQueryable<TResult>> query, TState state, CancellationToken ct)
     {
-        var result = await query(_db.Select<OidcAuthorization>().AsQueryable(), state).FirstOrDefaultAsync(ct);
-        return result!;
+        return await query(_db.Select<OidcAuthorization>().AsQueryable(), state).FirstOrDefaultAsync(ct);
     }
 
     public async ValueTask<long> PruneAsync(DateTimeOffset threshold, CancellationToken ct) =>

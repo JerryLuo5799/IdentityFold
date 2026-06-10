@@ -50,7 +50,7 @@ public class FreeSqlTokenStore : IOpenIddictTokenStore<OidcToken>
     public ValueTask<string?> GetAuthorizationIdAsync(OidcToken t, CancellationToken ct) => new(t.AuthorizationId?.ToString());
     public ValueTask<DateTimeOffset?> GetCreationDateAsync(OidcToken t, CancellationToken ct) => new(t.CreationDate.HasValue ? new DateTimeOffset(t.CreationDate.Value) : null);
     public ValueTask<DateTimeOffset?> GetExpirationDateAsync(OidcToken t, CancellationToken ct) => new(t.ExpirationDate.HasValue ? new DateTimeOffset(t.ExpirationDate.Value) : null);
-    public ValueTask<string?> GetIdAsync(OidcToken t, CancellationToken ct) => new(t.Id.ToString());
+    public ValueTask<string?> GetIdAsync(OidcToken t, CancellationToken ct) => new(t.Id.ToString(CultureInfo.InvariantCulture));
     public ValueTask<string?> GetPayloadAsync(OidcToken t, CancellationToken ct) => new(t.Payload);
     public ValueTask<DateTimeOffset?> GetRedemptionDateAsync(OidcToken t, CancellationToken ct) => new(t.RedemptionDate.HasValue ? new DateTimeOffset(t.RedemptionDate.Value) : null);
     public ValueTask<string?> GetReferenceIdAsync(OidcToken t, CancellationToken ct) => new(t.ReferenceId);
@@ -68,11 +68,10 @@ public class FreeSqlTokenStore : IOpenIddictTokenStore<OidcToken>
 
     public async IAsyncEnumerable<TResult> ListAsync<TState, TResult>(Func<IQueryable<OidcToken>, TState, IQueryable<TResult>> q, TState state, [EnumeratorCancellation] CancellationToken ct) { yield break; }
 
-    public async ValueTask<TResult> GetAsync<TState, TResult>(
+    public async ValueTask<TResult?> GetAsync<TState, TResult>(
         Func<IQueryable<OidcToken>, TState, IQueryable<TResult>> query, TState state, CancellationToken ct)
     {
-        var result = await query(_db.Select<OidcToken>().AsQueryable(), state).FirstOrDefaultAsync(ct);
-        return result!;
+        return await query(_db.Select<OidcToken>().AsQueryable(), state).FirstOrDefaultAsync(ct);
     }
 
     public async ValueTask<long> PruneAsync(DateTimeOffset threshold, CancellationToken ct) =>
