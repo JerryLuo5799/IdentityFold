@@ -18,18 +18,26 @@ public class AuthService : IAuthService
         var user = await _userRepo.FindByUsernameAsync(username);
         if (user is null) return null;
         if (user.Status == UserStatus.Disabled) return null;
-        if (user.LockoutUntil.HasValue && user.LockoutUntil > DateTime.UtcNow) return null;
+
+        if (user.LockoutUntil.HasValue)
+        {
+            if (user.LockoutUntil > DateTime.UtcNow)
+                return null;
+            // Lockout expired — auto-unlock
+            user.Status = UserStatus.Active;
+            user.LockoutUntil = null;
+            user.FailedLoginCount = 0;
+            await _userRepo.UpdateAsync(user);
+        }
 
         if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
         {
-            await _userRepo.IncrementFailedLoginAsync(user.Id);
-            // Repository increments the DB count; we also track in-memory for immediate lock decision
-            user.FailedLoginCount++;
-            if (user.FailedLoginCount >= MaxFailedAttempts)
+            var updatedUser = await _userRepo.IncrementFailedLoginAsync(user.Id);
+            if (updatedUser != null && updatedUser.FailedLoginCount >= MaxFailedAttempts)
             {
-                user.Status = UserStatus.Locked;
-                user.LockoutUntil = DateTime.UtcNow.AddMinutes(LockoutDurationMinutes);
-                await _userRepo.UpdateAsync(user);
+                updatedUser.Status = UserStatus.Locked;
+                updatedUser.LockoutUntil = DateTime.UtcNow.AddMinutes(LockoutDurationMinutes);
+                await _userRepo.UpdateAsync(updatedUser);
             }
             return null;
         }
