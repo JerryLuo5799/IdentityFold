@@ -1,5 +1,6 @@
 @page "/admin/roles/edit/{Id:long}"
 @attribute [Authorize]
+@using IdentityFold.Core.Entities
 @inject IRoleRepository RoleRepo
 @inject IPermissionRepository PermRepo
 @inject IFreeSql Db
@@ -27,6 +28,15 @@
                 }
             </Select>
         </FormItem>
+        <FormItem Label="父角色">
+            <Select TItemValue="long?" TItem="Role" @bind-Value="model.ParentRoleId" Placeholder="无" AllowClear>
+                @foreach (var r in allRoles.Where(r => r.Id != Id))
+                {
+                    var label = $"{r.Name} ({r.Code})";
+                    <SelectOption TItemValue="long?" TItem="Role" Value="r.Id" Label="@label">@label</SelectOption>
+                }
+            </Select>
+        </FormItem>
         <FormItem Label="权限">
             @foreach (var perm in permissions)
             {
@@ -49,6 +59,7 @@
     private Role model = new();
     private List<Application> applications = new();
     private List<Permission> permissions = new();
+    private List<Role> allRoles = new();
     private HashSet<long> selectedPermissionIds = new();
 
     protected override async Task OnInitializedAsync()
@@ -57,6 +68,7 @@
         {
             applications = await Db.Select<Application>().ToListAsync();
             permissions = await Db.Select<Permission>().ToListAsync();
+            allRoles = await Db.Select<Role>().ToListAsync();
 
             if (Id > 0)
             {
