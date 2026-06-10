@@ -4,7 +4,7 @@ namespace IdentityFold.Infrastructure.Persistence;
 
 public static class FreeSqlFactory
 {
-    public static IFreeSql Create(string dbType, string connectionString)
+    public static IFreeSql Create(string dbType, string connectionString, bool autoSyncStructure = false)
     {
         var dataType = dbType.ToLowerInvariant() switch
         {
@@ -16,10 +16,13 @@ public static class FreeSqlFactory
             _ => throw new ArgumentException($"Unsupported DB_TYPE: {dbType}")
         };
 
-        return new FreeSqlBuilder()
+        var builder = new FreeSqlBuilder()
             .UseConnectionString(dataType, connectionString)
-            .UseNameConvert(NameConvertType.PascalCaseToUnderscoreWithLower)
-            .UseAutoSyncStructure(true)
-            .Build();
+            .UseNameConvert(NameConvertType.PascalCaseToUnderscoreWithLower);
+
+        if (autoSyncStructure)
+            builder.UseAutoSyncStructure(true);
+
+        return builder.Build();
     }
 }

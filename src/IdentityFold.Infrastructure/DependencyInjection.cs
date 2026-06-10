@@ -21,10 +21,12 @@ public static class DependencyInjection
         var connStr = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Connection string 'Default' is missing.");
 
-        SnowflakeIdGenerator.Initialize(
-            ushort.Parse(configuration["Snowflake:WorkerId"] ?? "1"));
+        if (!ushort.TryParse(configuration["Snowflake:WorkerId"] ?? "1", out var workerId))
+            throw new InvalidOperationException("Configuration 'Snowflake:WorkerId' must be a valid number between 0 and 65535.");
+        SnowflakeIdGenerator.Initialize(workerId);
 
-        var freeSql = FreeSqlFactory.Create(dbType, connStr);
+        var autoSync = configuration.GetValue<bool>("Database:AutoSyncStructure");
+        var freeSql = FreeSqlFactory.Create(dbType, connStr, autoSync);
         services.AddSingleton(freeSql);
 
         // Repositories
