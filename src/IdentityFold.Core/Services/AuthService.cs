@@ -16,7 +16,21 @@ public class AuthService : IAuthService
         if (user is null) return null;
         if (user.Status != UserStatus.Active) return null;
         if (user.LockoutUntil.HasValue && user.LockoutUntil > DateTime.UtcNow) return null;
-        if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash)) return null;
+
+        if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
+        {
+            await _userRepo.IncrementFailedLoginAsync(user.Id);
+            user.FailedLoginCount++;
+            if (user.FailedLoginCount >= 5)
+            {
+                user.Status = UserStatus.Locked;
+                user.LockoutUntil = DateTime.UtcNow.AddMinutes(30);
+                await _userRepo.UpdateAsync(user);
+            }
+            return null;
+        }
+
+        await _userRepo.ResetFailedLoginAsync(user.Id);
         return user;
     }
 
