@@ -1,0 +1,133 @@
+@page "/admin/roles/edit/{Id:long}"
+@attribute [Authorize]
+@inject IRoleRepository RoleRepo
+@inject IPermissionRepository PermRepo
+@inject IFreeSql Db
+@inject NavigationManager Navigation
+@inject IMessageService Message
+
+<h2>@(Id == 0 ? "新增角色" : "编辑角色")</h2>
+
+<Form Model="model" OnFinish="OnSubmit" LabelColSpan="4" WrapperColSpan="16">
+    <ChildContent Context="formContext">
+        <FormItem Label="角色名称" Required>
+            <Input @bind-Value="model.Name" />
+        </FormItem>
+        <FormItem Label="编码" Required>
+            <Input @bind-Value="model.Code" />
+        </FormItem>
+        <FormItem Label="描述">
+            <Input @bind-Value="model.Description" />
+        </FormItem>
+        <FormItem Label="应用范围">
+            <Select TItemValue="long?" TItem="Application" @bind-Value="model.ApplicationId" Placeholder="全局角色" AllowClear>
+                @foreach (var app in applications)
+                {
+                    <SelectOption TItemValue="long?" TItem="Application" Value="app.Id" Label="@app.Name">@app.Name</SelectOption>
+                }
+            </Select>
+        </FormItem>
+        <FormItem Label="权限">
+            @foreach (var perm in permissions)
+            {
+                <div>
+                    <Checkbox Checked="selectedPermissionIds.Contains(perm.Id)" CheckedChanged="(bool v) => OnPermissionChanged(perm.Id, v)">
+                        @perm.Resource.@perm.Action (@perm.Code)
+                    </Checkbox>
+                </div>
+            }
+        </FormItem>
+        <FormItem WrapperColOffset="4">
+            <Button Type="@ButtonType.Primary" HtmlType="submit">保存</Button>
+            <Button OnClick="NavigateBack">取消</Button>
+        </FormItem>
+    </ChildContent>
+</Form>
+
+@code {
+    [Parameter] public long Id { get; set; }
+    private Role model = new();
+    private List<Application> applications = new();
+    private List<Permission> permissions = new();
+    private HashSet<long> selectedPermissionIds = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            applications = await Db.Select<Application>().ToListAsync();
+            permissions = await Db.Select<Permission>().ToListAsync();
+
+            if (Id > 0)
+            {
+                var role = await RoleRepo.FindByIdAsync(Id);
+                if (role is not null)
+                {
+                    model = role;
+                }
+
+                var rolePerms = await Db.Select<RolePermission>().Where(rp => rp.RoleId == Id).ToListAsync();
+                selectedPermissionIds = rolePerms.Select(rp => rp.PermissionId).ToHashSet();
+            }
+        }
+        catch
+        {
+            Message.Error("加载数据失败");
+        }
+    }
+
+    private void OnPermissionChanged(long permId, bool isChecked)
+    {
+        if (isChecked)
+        {
+            selectedPermissionIds.Add(permId);
+        }
+        else
+        {
+            selectedPermissionIds.Remove(permId);
+        }
+    }
+
+    private async Task OnSubmit()
+    {
+        try
+        {
+            if (Id == 0)
+            {
+                if (await RoleRepo.ExistsCodeAsync(model.Code))
+                {
+                    Message.Error("角色编码已存在");
+                    return;
+                }
+                await RoleRepo.CreateAsync(model);
+            }
+            else
+            {
+                await RoleRepo.UpdateAsync(model);
+                await Db.Delete<RolePermission>().Where(rp => rp.RoleId == model.Id).ExecuteAffrowsAsync();
+            }
+
+            foreach (var permId in selectedPermissionIds)
+            {
+                await Db.Insert(new RolePermission
+                {
+                    RoleId = model.Id,
+                    PermissionId = permId,
+                    CreatedAt = DateTime.Now
+                }).ExecuteAffrowsAsync();
+            }
+
+            Message.Success("保存成功");
+            Navigation.NavigateTo("/admin/roles");
+        }
+        catch
+        {
+            Message.Error("保存失败");
+        }
+    }
+
+    private void NavigateBack()
+    {
+        Navigation.NavigateTo("/admin/roles");
+    }
+}
