@@ -44,6 +44,7 @@ public class AuthServiceLockoutTests
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("correct")
         };
         _repo.FindByUsernameAsync("testuser").Returns(user);
+        _repo.IncrementFailedLoginAsync(2).Returns(new User { Id = 2, FailedLoginCount = 1, Status = UserStatus.Active });
 
         await _sut.ValidateCredentialsAsync("testuser", "wrong");
 
@@ -62,6 +63,7 @@ public class AuthServiceLockoutTests
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("correct")
         };
         _repo.FindByUsernameAsync("almostlocked").Returns(user);
+        _repo.IncrementFailedLoginAsync(3).Returns(new User { Id = 3, FailedLoginCount = 5, Status = UserStatus.Active });
 
         await _sut.ValidateCredentialsAsync("almostlocked", "wrong");
 
@@ -90,5 +92,28 @@ public class AuthServiceLockoutTests
         await _sut.ValidateCredentialsAsync("gooduser", "correct");
 
         await _repo.Received(1).ResetFailedLoginAsync(4);
+    }
+
+    [Fact]
+    public async Task ValidateCredentials_WhenLockoutExpired_AutoUnlocksAndAllowsLogin()
+    {
+        var user = new User
+        {
+            Id = 5,
+            Username = "expiredlock",
+            Status = UserStatus.Locked,
+            LockoutUntil = DateTime.UtcNow.AddMinutes(-5), // expired
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("correct")
+        };
+        _repo.FindByUsernameAsync("expiredlock").Returns(user);
+        _repo.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
+        _repo.ResetFailedLoginAsync(5).Returns(Task.CompletedTask);
+
+        var result = await _sut.ValidateCredentialsAsync("expiredlock", "correct");
+
+        result.Should().NotBeNull();
+        await _repo.Received(1).UpdateAsync(Arg.Is<User>(u =>
+            u.Id == 5 && u.Status == UserStatus.Active && u.LockoutUntil == null));
+        await _repo.Received(1).ResetFailedLoginAsync(5);
     }
 }
