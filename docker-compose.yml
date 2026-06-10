@@ -1,0 +1,34 @@
+version: '3.8'
+services:
+  identityfold-web:
+    build:
+      context: .
+      dockerfile: src/IdentityFold.Web/Dockerfile
+    ports:
+      - "5001:5001"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:5001
+      - ConnectionStrings__Default=Server=mysql;Port=3306;Database=identityfold;Uid=root;Pwd=${MYSQL_ROOT_PASSWORD};
+      - Database__Type=${DB_TYPE:-mysql}
+      - Snowflake__WorkerId=1
+    depends_on:
+      - mysql
+      - redis
+
+  mysql:
+    image: mysql:8
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-identityfold}
+      MYSQL_DATABASE: identityfold
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+
+volumes:
+  mysql_data:
+  redis_data:
