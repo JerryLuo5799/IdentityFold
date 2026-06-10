@@ -34,6 +34,16 @@
             <Tag Color="TagColor.Orange">已锁定</Tag>
         }
     </PropertyColumn>
+    <PropertyColumn Property="u => u.MfaEnabled" Title="MFA">
+        @if (context.MfaEnabled)
+        {
+            <Tag Color="TagColor.Green">已启用</Tag>
+        }
+        else
+        {
+            <Tag>未启用</Tag>
+        }
+    </PropertyColumn>
     <PropertyColumn Property="u => u.CreatedAt" Title="创建时间" Format="yyyy-MM-dd HH:mm" />
     <ActionColumn Title="操作">
         <Button Type="@ButtonType.Link" OnClick="() => NavigateToEdit(context.Id)">编辑</Button>
