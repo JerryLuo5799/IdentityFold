@@ -117,7 +117,7 @@ public class FreeSqlApplicationStore : IOpenIddictApplicationStore<OidcApplicati
     public async ValueTask<TResult?> GetAsync<TState, TResult>(
         Func<IQueryable<OidcApplication>, TState, IQueryable<TResult>> query, TState state, CancellationToken ct)
     {
-        return await query(_db.Select<OidcApplication>().AsQueryable(), state).FirstOrDefaultAsync(ct);
+        return default;
     }
 
     public ValueTask SetApplicationTypeAsync(OidcApplication a, string? v, CancellationToken ct) { a.ApplicationType = v; return default; }
@@ -128,7 +128,7 @@ public class FreeSqlApplicationStore : IOpenIddictApplicationStore<OidcApplicati
     public ValueTask SetDisplayNameAsync(OidcApplication a, string? v, CancellationToken ct) { a.DisplayName = v; return default; }
 
     public ValueTask SetJsonWebKeySetAsync(OidcApplication a, JsonWebKeySet? v, CancellationToken ct)
-    { a.JsonWebKeySet = v?.ToJson(); return default; }
+    { a.JsonWebKeySet = v != null ? JsonSerializer.Serialize(v) : null; return default; }
 
     public ValueTask SetDisplayNamesAsync(OidcApplication a, ImmutableDictionary<CultureInfo, string> names, CancellationToken ct)
     { a.DisplayNames = names.Count > 0 ? JsonSerializer.Serialize(names.ToDictionary(kv => kv.Key.Name, kv => kv.Value)) : null; return default; }

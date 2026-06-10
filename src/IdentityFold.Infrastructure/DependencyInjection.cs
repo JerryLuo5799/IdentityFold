@@ -1,6 +1,7 @@
 using FreeSql;
 using IdentityFold.Core.Interfaces.Repositories;
 using IdentityFold.Core.Interfaces.Services;
+using IdentityFold.Core.Services;
 using IdentityFold.Infrastructure.License;
 using IdentityFold.Infrastructure.OpenIddict.Entities;
 using IdentityFold.Infrastructure.OpenIddict.Stores;

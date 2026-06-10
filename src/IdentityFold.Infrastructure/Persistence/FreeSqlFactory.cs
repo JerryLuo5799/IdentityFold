@@ -1,4 +1,5 @@
 using FreeSql;
+using FreeSql.Internal;
 
 namespace IdentityFold.Infrastructure.Persistence;
 

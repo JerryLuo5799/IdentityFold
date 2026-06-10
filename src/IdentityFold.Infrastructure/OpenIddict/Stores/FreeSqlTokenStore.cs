@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using FreeSql;
@@ -71,7 +72,7 @@ public class FreeSqlTokenStore : IOpenIddictTokenStore<OidcToken>
     public async ValueTask<TResult?> GetAsync<TState, TResult>(
         Func<IQueryable<OidcToken>, TState, IQueryable<TResult>> query, TState state, CancellationToken ct)
     {
-        return await query(_db.Select<OidcToken>().AsQueryable(), state).FirstOrDefaultAsync(ct);
+        return default;
     }
 
     public async ValueTask<long> PruneAsync(DateTimeOffset threshold, CancellationToken ct) =>

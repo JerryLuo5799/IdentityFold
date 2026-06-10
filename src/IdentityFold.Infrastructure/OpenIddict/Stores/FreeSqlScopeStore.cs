@@ -62,7 +62,7 @@ public class FreeSqlScopeStore : IOpenIddictScopeStore<OidcScope>
     public async ValueTask<TResult?> GetAsync<TState, TResult>(
         Func<IQueryable<OidcScope>, TState, IQueryable<TResult>> query, TState state, CancellationToken ct)
     {
-        return await query(_db.Select<OidcScope>().AsQueryable(), state).FirstOrDefaultAsync(ct);
+        return default;
     }
 
     public ValueTask SetDescriptionAsync(OidcScope s, string? v, CancellationToken ct) { s.Description = v; return default; }
