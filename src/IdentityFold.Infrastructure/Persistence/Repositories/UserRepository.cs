@@ -53,10 +53,15 @@ public class UserRepository : BaseRepository<User>, IUserRepository
           .Where(u => u.Email == email && (excludeId == null || u.Id != excludeId))
           .AnyAsync();
 
-    public Task IncrementFailedLoginAsync(long userId) =>
-        Db.Update<User>().Where(u => u.Id == userId)
-          .Set(u => u.FailedLoginCount, it => it.FailedLoginCount + 1)
-          .ExecuteAffrowsAsync();
+    public async Task IncrementFailedLoginAsync(long userId)
+    {
+        var user = await Db.Select<User>().Where(u => u.Id == userId).FirstAsync();
+        if (user != null)
+        {
+            user.FailedLoginCount++;
+            await Db.Update<User>().SetSource(user).ExecuteAffrowsAsync();
+        }
+    }
 
     public Task ResetFailedLoginAsync(long userId) =>
         Db.Update<User>().Where(u => u.Id == userId)
