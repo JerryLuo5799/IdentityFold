@@ -6,7 +6,7 @@ public interface IPermissionRepository
 {
     Task<Permission?> FindByIdAsync(long id);
     Task<Permission?> FindByCodeAsync(string code);
-    Task<(List<Permission> Items, long Total)> ListAsync(int page, int pageSize, string? keyword = null, long? applicationId = null);
+    Task<(List<Permission> Items, long Total)> ListAsync(int page, int pageSize, long? applicationId = null);
     Task<Permission> CreateAsync(Permission permission);
     Task UpdateAsync(Permission permission);
     Task DeleteAsync(long id);

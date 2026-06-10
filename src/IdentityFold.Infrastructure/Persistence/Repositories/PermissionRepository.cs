@@ -15,11 +15,9 @@ public class PermissionRepository : BaseRepository<Permission>, IPermissionRepos
         Db.Select<Permission>().Where(p => p.Code == code).FirstAsync();
 
     public async Task<(List<Permission> Items, long Total)> ListAsync(
-        int page, int pageSize, string? keyword = null, long? applicationId = null)
+        int page, int pageSize, long? applicationId = null)
     {
         var q = Db.Select<Permission>();
-        if (!string.IsNullOrWhiteSpace(keyword))
-            q = q.Where(p => p.Resource.Contains(keyword) || p.Action.Contains(keyword) || p.Code.Contains(keyword));
         if (applicationId.HasValue)
             q = q.Where(p => p.ApplicationId == applicationId.Value);
 
