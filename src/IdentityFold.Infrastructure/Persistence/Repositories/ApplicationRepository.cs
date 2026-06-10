@@ -11,8 +11,8 @@ public class ApplicationRepository : BaseRepository<Application>, IApplicationRe
     public Task<Application?> FindByIdAsync(long id) =>
         Db.Select<Application>().Where(a => a.Id == id).FirstAsync();
 
-    public Task<Application?> FindByOpenIddictApplicationIdAsync(string openIddictApplicationId) =>
-        Db.Select<Application>().Where(a => a.OpenIddictApplicationId == openIddictApplicationId).FirstAsync();
+    public Task<Application?> FindByOpenIddictIdAsync(string openIddictId) =>
+        Db.Select<Application>().Where(a => a.OpenIddictApplicationId == openIddictId).FirstAsync();
 
     public async Task<(List<Application> Items, long Total)> ListAsync(
         int page, int pageSize, string? keyword = null)
