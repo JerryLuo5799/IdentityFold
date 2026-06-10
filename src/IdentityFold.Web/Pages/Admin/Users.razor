@@ -62,10 +62,16 @@
     private async Task LoadUsers()
     {
         loading = true;
-        var result = await UserRepo.ListAsync(pageIndex, pageSize, keyword);
-        users = result.Items;
-        total = (int)result.Total;
-        loading = false;
+        try
+        {
+            var result = await UserRepo.ListAsync(pageIndex, pageSize, keyword);
+            users = result.Items;
+            total = (int)result.Total;
+        }
+        finally
+        {
+            loading = false;
+        }
     }
 
     private void NavigateToEdit(long id)
@@ -75,17 +81,31 @@
 
     private async Task ToggleStatus(User user, UserStatus status)
     {
-        user.Status = status;
-        await UserRepo.UpdateAsync(user);
-        Message.Success("操作成功");
-        await LoadUsers();
+        try
+        {
+            user.Status = status;
+            await UserRepo.UpdateAsync(user);
+            Message.Success("操作成功");
+            await LoadUsers();
+        }
+        catch
+        {
+            Message.Error("操作失败");
+        }
     }
 
     private async Task ResetPassword(User user)
     {
-        var newPassword = "IdentityFold@123";
-        user.PasswordHash = AuthService.HashPassword(newPassword);
-        await UserRepo.UpdateAsync(user);
-        Message.Success($"密码已重置为: {newPassword}");
+        try
+        {
+            var newPassword = "IdentityFold@123";
+            user.PasswordHash = AuthService.HashPassword(newPassword);
+            await UserRepo.UpdateAsync(user);
+            Message.Success($"密码已重置为: {newPassword}");
+        }
+        catch
+        {
+            Message.Error("重置密码失败");
+        }
     }
 }

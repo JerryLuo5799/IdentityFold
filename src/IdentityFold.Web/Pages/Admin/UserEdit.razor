@@ -51,32 +51,46 @@
 
     protected override async Task OnInitializedAsync()
     {
-        departments = await DeptRepo.ListAllAsync();
-        if (Id > 0)
+        try
         {
-            var user = await UserRepo.FindByIdAsync(Id);
-            if (user is not null)
+            departments = await DeptRepo.ListAllAsync();
+            if (Id > 0)
             {
-                model = user;
+                var user = await UserRepo.FindByIdAsync(Id);
+                if (user is not null)
+                {
+                    model = user;
+                }
             }
+        }
+        catch
+        {
+            Message.Error("加载数据失败");
         }
     }
 
     private async Task OnSubmit()
     {
-        if (Id == 0)
+        try
         {
-            model.PasswordHash = AuthService.HashPassword(password);
-            model.Status = UserStatus.Active;
-            await UserRepo.CreateAsync(model);
-            Message.Success("创建成功");
+            if (Id == 0)
+            {
+                model.PasswordHash = AuthService.HashPassword(password);
+                model.Status = UserStatus.Active;
+                await UserRepo.CreateAsync(model);
+                Message.Success("创建成功");
+            }
+            else
+            {
+                await UserRepo.UpdateAsync(model);
+                Message.Success("更新成功");
+            }
+            Navigation.NavigateTo("/admin/users");
         }
-        else
+        catch
         {
-            await UserRepo.UpdateAsync(model);
-            Message.Success("更新成功");
+            Message.Error("保存失败");
         }
-        Navigation.NavigateTo("/admin/users");
     }
 
     private void NavigateBack()
