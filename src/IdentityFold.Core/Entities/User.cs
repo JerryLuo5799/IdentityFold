@@ -15,5 +15,7 @@ public class User : BaseEntity
     public UserStatus Status { get; set; } = UserStatus.Active;
     public int FailedLoginCount { get; set; }
     public DateTime? LockoutUntil { get; set; }
+    public bool MfaEnabled { get; set; }
+    public string? MfaSecret { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
