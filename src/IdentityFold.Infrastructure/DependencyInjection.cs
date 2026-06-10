@@ -1,0 +1,49 @@
+using FreeSql;
+using IdentityFold.Core.Interfaces.Repositories;
+using IdentityFold.Core.Interfaces.Services;
+using IdentityFold.Infrastructure.License;
+using IdentityFold.Infrastructure.OpenIddict.Entities;
+using IdentityFold.Infrastructure.OpenIddict.Stores;
+using IdentityFold.Infrastructure.Persistence;
+using IdentityFold.Infrastructure.Persistence.Repositories;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace IdentityFold.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var dbType  = configuration["Database:Type"] ?? "mysql";
+        var connStr = configuration.GetConnectionString("Default")
+            ?? throw new InvalidOperationException("Connection string 'Default' is missing.");
+
+        SnowflakeIdGenerator.Initialize(
+            ushort.Parse(configuration["Snowflake:WorkerId"] ?? "1"));
+
+        var freeSql = FreeSqlFactory.Create(dbType, connStr);
+        services.AddSingleton(freeSql);
+
+        // Repositories
+        services.AddScoped<IUserRepository,       UserRepository>();
+        services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+        services.AddScoped<ILoginLogRepository,   LoginLogRepository>();
+
+        // OpenIddict stores (registered as scoped for DI compatibility)
+        services.AddScoped<FreeSqlApplicationStore>();
+        services.AddScoped<FreeSqlAuthorizationStore>();
+        services.AddScoped<FreeSqlScopeStore>();
+        services.AddScoped<FreeSqlTokenStore>();
+
+        // License
+        services.AddSingleton<ILicenseService, CommunityLicenseService>();
+
+        // Auth
+        services.AddScoped<IAuthService, AuthService>();
+
+        return services;
+    }
+}
