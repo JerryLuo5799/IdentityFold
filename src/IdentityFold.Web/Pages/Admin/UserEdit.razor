@@ -1,0 +1,100 @@
+@page "/admin/users/edit/{Id:long}"
+@attribute [Authorize]
+@inject IUserRepository UserRepo
+@inject IAuthService AuthService
+@inject IDepartmentRepository DeptRepo
+@inject NavigationManager Navigation
+@inject IMessageService Message
+
+<h2>@(Id == 0 ? "新增用户" : "编辑用户")</h2>
+
+<Form Model="model" OnFinish="OnSubmit" LabelColSpan="4" WrapperColSpan="16">
+    <ChildContent Context="formContext">
+        <FormItem Label="用户名" Required>
+            <Input @bind-Value="model.Username" />
+        </FormItem>
+        <FormItem Label="邮箱" Required>
+            <Input @bind-Value="model.Email" />
+        </FormItem>
+        <FormItem Label="手机号">
+            <Input @bind-Value="model.PhoneNumber" />
+        </FormItem>
+        <FormItem Label="员工编号">
+            <Input @bind-Value="model.EmployeeId" />
+        </FormItem>
+        <FormItem Label="所属部门">
+            <Select TItemValue="long?" TItem="Department" @bind-Value="model.DepartmentId" Placeholder="选择部门" AllowClear>
+                @foreach (var dept in departments)
+                {
+                    <SelectOption TItemValue="long?" TItem="Department" Value="dept.Id" Label="@dept.Name">@dept.Name</SelectOption>
+                }
+            </Select>
+        </FormItem>
+        @if (Id == 0)
+        {
+            <FormItem Label="初始密码" Required>
+                <InputPassword @bind-Value="password" />
+            </FormItem>
+        }
+        <FormItem WrapperColOffset="4">
+            <Button Type="@ButtonType.Primary" HtmlType="submit">保存</Button>
+            <Button OnClick="NavigateBack">取消</Button>
+        </FormItem>
+    </ChildContent>
+</Form>
+
+@code {
+    [Parameter] public long Id { get; set; }
+    private User model = new();
+    private string password = "";
+    private List<Department> departments = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            departments = await DeptRepo.ListAllAsync();
+            if (Id > 0)
+            {
+                var user = await UserRepo.FindByIdAsync(Id);
+                if (user is not null)
+                {
+                    model = user;
+                }
+            }
+        }
+        catch
+        {
+            Message.Error("加载数据失败");
+        }
+    }
+
+    private async Task OnSubmit()
+    {
+        try
+        {
+            if (Id == 0)
+            {
+                model.PasswordHash = AuthService.HashPassword(password);
+                model.Status = UserStatus.Active;
+                await UserRepo.CreateAsync(model);
+                Message.Success("创建成功");
+            }
+            else
+            {
+                await UserRepo.UpdateAsync(model);
+                Message.Success("更新成功");
+            }
+            Navigation.NavigateTo("/admin/users");
+        }
+        catch
+        {
+            Message.Error("保存失败");
+        }
+    }
+
+    private void NavigateBack()
+    {
+        Navigation.NavigateTo("/admin/users");
+    }
+}

@@ -1,0 +1,162 @@
+@page "/admin/departments"
+@attribute [Authorize]
+@inject IDepartmentRepository DeptRepo
+@inject IMessageService Message
+
+<h2>组织架构</h2>
+
+<Button Type="@ButtonType.Primary" OnClick="() => ShowModal(0)">新增部门</Button>
+
+<Tree TItem="Department"
+      DataSource="departments"
+      TitleExpression="node => node.DataItem.Name"
+      ChildrenExpression="node => GetChildren(node.DataItem)"
+      KeyExpression="node => node.DataItem.Id.ToString()"
+      Class="mt-3">
+    <TitleTemplate Context="node">
+        <span>@node.DataItem.Name</span>
+        <span class="text-muted ms-2">(@node.DataItem.Code)</span>
+        <Button Type="@ButtonType.Link" OnClick="() => ShowModal(node.DataItem.Id)">编辑</Button>
+        <Button Type="@ButtonType.Link" Danger OnClick="() => DeleteDept(node.DataItem)">删除</Button>
+    </TitleTemplate>
+</Tree>
+
+<Modal Title="@(editingId == 0 ? "新增部门" : "编辑部门")"
+       @bind-Visible="modalVisible"
+       OnOk="OnModalOk"
+       OnCancel="() => modalVisible = false">
+    <Form Model="model" Layout="@FormLayout.Vertical">
+        <ChildContent Context="formCtx">
+            <FormItem Label="部门名称" Required>
+                <Input @bind-Value="model.Name" />
+            </FormItem>
+            <FormItem Label="部门编码" Required>
+                <Input @bind-Value="model.Code" />
+            </FormItem>
+            <FormItem Label="上级部门">
+                <Select TItemValue="long?" TItem="Department" @bind-Value="model.ParentId" Placeholder="选择上级部门" AllowClear>
+                    @foreach (var dept in flatDepartments.Where(d => d.Id != editingId))
+                    {
+                        <SelectOption TItemValue="long?" TItem="Department" Value="dept.Id" Label="@dept.Name">@dept.Name</SelectOption>
+                    }
+                </Select>
+            </FormItem>
+            <FormItem Label="排序">
+                <AntDesign.InputNumber TValue="int" @bind-Value="model.OrderIndex" />
+            </FormItem>
+        </ChildContent>
+    </Form>
+</Modal>
+
+@code {
+    private List<Department> departments = new();
+    private List<Department> flatDepartments = new();
+    private bool modalVisible = false;
+    private long editingId = 0;
+    private Department model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDepartments();
+    }
+
+    private async Task LoadDepartments()
+    {
+        flatDepartments = await DeptRepo.ListAllAsync();
+        departments = BuildTree(flatDepartments);
+    }
+
+    private List<Department> BuildTree(List<Department> all)
+    {
+        var lookup = all.ToLookup(d => d.ParentId);
+        foreach (var dept in all)
+        {
+            dept.Path = $"/{string.Join("/", GetAncestors(all, dept.Id))}/";
+        }
+        return all.Where(d => d.ParentId == null).OrderBy(d => d.OrderIndex).ToList();
+    }
+
+    private List<long> GetAncestors(List<Department> all, long id)
+    {
+        var result = new List<long>();
+        var current = all.FirstOrDefault(d => d.Id == id);
+        while (current != null)
+        {
+            result.Insert(0, current.Id);
+            current = all.FirstOrDefault(d => d.Id == current.ParentId);
+        }
+        return result;
+    }
+
+    private List<Department> GetChildren(Department dept)
+    {
+        return flatDepartments.Where(d => d.ParentId == dept.Id).OrderBy(d => d.OrderIndex).ToList();
+    }
+
+    private void ShowModal(long id)
+    {
+        editingId = id;
+        if (id > 0)
+        {
+            var dept = flatDepartments.FirstOrDefault(d => d.Id == id);
+            model = dept is not null ? new Department
+            {
+                Id = dept.Id,
+                Name = dept.Name,
+                Code = dept.Code,
+                ParentId = dept.ParentId,
+                OrderIndex = dept.OrderIndex
+            } : new Department();
+        }
+        else
+        {
+            model = new Department();
+        }
+        modalVisible = true;
+    }
+
+    private async Task OnModalOk()
+    {
+        try
+        {
+            if (editingId == 0)
+            {
+                model.Level = model.ParentId.HasValue
+                    ? flatDepartments.FirstOrDefault(d => d.Id == model.ParentId)?.Level + 1 ?? 0
+                    : 0;
+                await DeptRepo.CreateAsync(model);
+                Message.Success("创建成功");
+            }
+            else
+            {
+                await DeptRepo.UpdateAsync(model);
+                Message.Success("更新成功");
+            }
+            modalVisible = false;
+            await LoadDepartments();
+        }
+        catch
+        {
+            Message.Error("保存失败");
+        }
+    }
+
+    private async Task DeleteDept(Department dept)
+    {
+        try
+        {
+            if (await DeptRepo.HasChildrenAsync(dept.Id))
+            {
+                Message.Error("请先删除子部门");
+                return;
+            }
+            await DeptRepo.DeleteAsync(dept.Id);
+            Message.Success("删除成功");
+            await LoadDepartments();
+        }
+        catch
+        {
+            Message.Error("删除失败");
+        }
+    }
+}

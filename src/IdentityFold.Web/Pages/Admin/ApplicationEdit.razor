@@ -1,0 +1,102 @@
+@page "/admin/applications/edit/{Id:long}"
+@attribute [Authorize]
+@inject IApplicationRepository AppRepo
+@inject IFreeSql Db
+@inject NavigationManager Navigation
+@inject IMessageService Message
+
+<h2>@(Id == 0 ? "新增应用" : "编辑应用")</h2>
+
+<Form Model="model" OnFinish="OnSubmit" LabelColSpan="4" WrapperColSpan="16">
+    <ChildContent Context="formContext">
+        <FormItem Label="应用名称" Required>
+            <Input @bind-Value="model.Name" />
+        </FormItem>
+        <FormItem Label="描述">
+            <Input @bind-Value="model.Description" />
+        </FormItem>
+        <FormItem Label="图标 URL">
+            <Input @bind-Value="model.IconUrl" />
+        </FormItem>
+        <FormItem Label="状态">
+            <Select TItemValue="ApplicationStatus" TItem="ApplicationStatus" @bind-Value="model.Status">
+                <SelectOption TItemValue="ApplicationStatus" TItem="ApplicationStatus" Value="ApplicationStatus.Active" Label="正常" />
+                <SelectOption TItemValue="ApplicationStatus" TItem="ApplicationStatus" Value="ApplicationStatus.Disabled" Label="已禁用" />
+                <SelectOption TItemValue="ApplicationStatus" TItem="ApplicationStatus" Value="ApplicationStatus.Maintenance" Label="维护中" />
+            </Select>
+        </FormItem>
+        @if (Id == 0 && !string.IsNullOrEmpty(clientSecret))
+        {
+            <FormItem Label="Client Secret">
+                <Input Value="clientSecret" ReadOnly />
+            </FormItem>
+        }
+        <FormItem WrapperColOffset="4">
+            <Button Type="@ButtonType.Primary" HtmlType="submit">保存</Button>
+            <Button OnClick="NavigateBack">取消</Button>
+        </FormItem>
+    </ChildContent>
+</Form>
+
+@code {
+    [Parameter] public long Id { get; set; }
+    private Application model = new();
+    private string clientSecret = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (Id > 0)
+            {
+                var app = await AppRepo.FindByIdAsync(Id);
+                if (app is not null)
+                {
+                    model = app;
+                }
+            }
+        }
+        catch
+        {
+            Message.Error("加载数据失败");
+        }
+    }
+
+    private async Task OnSubmit()
+    {
+        try
+        {
+            if (Id == 0)
+            {
+                var oidcApp = new OidcApplication
+                {
+                    ClientId = $"app-{Guid.NewGuid():N}",
+                    ClientSecret = Guid.NewGuid().ToString("N"),
+                    ClientType = "confidential",
+                    ConsentType = "implicit",
+                    DisplayName = model.Name
+                };
+                await Db.Insert(oidcApp).ExecuteAffrowsAsync();
+                model.OpenIddictApplicationId = oidcApp.Id.ToString();
+                clientSecret = oidcApp.ClientSecret ?? "";
+                await AppRepo.CreateAsync(model);
+                Message.Success("创建成功");
+            }
+            else
+            {
+                await AppRepo.UpdateAsync(model);
+                Message.Success("更新成功");
+            }
+            Navigation.NavigateTo("/admin/applications");
+        }
+        catch
+        {
+            Message.Error("保存失败");
+        }
+    }
+
+    private void NavigateBack()
+    {
+        Navigation.NavigateTo("/admin/applications");
+    }
+}

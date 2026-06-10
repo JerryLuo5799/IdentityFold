@@ -11,4 +11,5 @@ public interface IDepartmentRepository
     Task UpdateAsync(Department department);
     Task UpdatePathBatchAsync(List<Department> departments);
     Task<bool> HasChildrenAsync(long id);
+    Task DeleteAsync(long id);
 }

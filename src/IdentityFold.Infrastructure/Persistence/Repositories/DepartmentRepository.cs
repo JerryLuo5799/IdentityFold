@@ -36,4 +36,7 @@ public class DepartmentRepository : BaseRepository<Department>, IDepartmentRepos
 
     public Task<bool> HasChildrenAsync(long id) =>
         Db.Select<Department>().Where(d => d.ParentId == id).AnyAsync();
+
+    public Task DeleteAsync(long id) =>
+        Db.Delete<Department>(id).ExecuteAffrowsAsync();
 }

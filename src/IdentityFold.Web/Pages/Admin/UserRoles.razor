@@ -1,0 +1,159 @@
+@page "/admin/user-roles"
+@attribute [Authorize]
+@inject IUserRepository UserRepo
+@inject IRoleRepository RoleRepo
+@inject IUserRoleRepository UserRoleRepo
+@inject IMessageService Message
+
+<h2>用户角色分配</h2>
+
+<Row Gutter="16" Class="mt-3">
+    <Col Span="12">
+        <Card Title="选择用户">
+            <Search Placeholder="搜索用户名或邮箱" @bind-Value="keyword" OnSearch="LoadUsers" EnterButton="true" />
+            @if (loadingUsers)
+            {
+                <Spin Class="mt-3" />
+            }
+            else
+            {
+                <div class="mt-3">
+                    @foreach (var user in users)
+                    {
+                        <div class="p-2" style="cursor: pointer; border-bottom: 1px solid #f0f0f0;" @onclick="() => SelectUser(user)">
+                            @if (selectedUser?.Id == user.Id)
+                            {
+                                <span style="font-weight: bold; color: #1890ff;">@user.Username</span>
+                                <div><span style="color: #1890ff;">@user.Email</span></div>
+                            }
+                            else
+                            {
+                                <span>@user.Username</span>
+                                <div><span style="color: rgba(0,0,0,0.45);">@user.Email</span></div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </Card>
+    </Col>
+    <Col Span="12">
+        <Card Title="分配角色">
+            @if (selectedUser is not null)
+            {
+                <p>已选用户: <strong>@selectedUser.Username</strong></p>
+                @foreach (var role in roles)
+                {
+                    <div class="mt-2">
+                        <Checkbox Checked="userRoleIds.Contains(role.Id)" CheckedChanged="(bool v) => ToggleRole(role, v)">
+                            @role.Name (@role.Code)
+                        </Checkbox>
+                    </div>
+                }
+            }
+            else
+            {
+                <Empty Description="@("请先选择用户")" />
+            }
+        </Card>
+    </Col>
+</Row>
+
+@code {
+    private List<User> users = new();
+    private List<Role> roles = new();
+    private HashSet<long> userRoleIds = new();
+    private User? selectedUser;
+    private bool loadingUsers = false;
+    private string keyword = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsers();
+        await LoadRoles();
+    }
+
+    private async Task LoadUsers()
+    {
+        loadingUsers = true;
+        try
+        {
+            var result = await UserRepo.ListAsync(1, 100, keyword);
+            users = result.Items;
+        }
+        catch
+        {
+            Message.Error("加载用户失败");
+        }
+        finally
+        {
+            loadingUsers = false;
+        }
+    }
+
+    private async Task LoadRoles()
+    {
+        try
+        {
+            var result = await RoleRepo.ListAsync(1, 1000);
+            roles = result.Items;
+        }
+        catch
+        {
+            Message.Error("加载角色失败");
+        }
+    }
+
+    private async Task SelectUser(User user)
+    {
+        selectedUser = user;
+        try
+        {
+            var userRoles = await UserRoleRepo.ListByUserAsync(user.Id);
+            userRoleIds = userRoles.Select(ur => ur.RoleId).ToHashSet();
+        }
+        catch
+        {
+            Message.Error("加载用户角色失败");
+            userRoleIds = new HashSet<long>();
+        }
+    }
+
+    private async Task ToggleRole(Role role, bool isChecked)
+    {
+        if (selectedUser is null) return;
+
+        try
+        {
+            if (isChecked)
+            {
+                if (!await UserRoleRepo.ExistsAsync(selectedUser.Id, role.Id))
+                {
+                    await UserRoleRepo.CreateAsync(new UserRole
+                    {
+                        UserId = selectedUser.Id,
+                        RoleId = role.Id,
+                        CreatedAt = DateTime.Now
+                    });
+                }
+                userRoleIds.Add(role.Id);
+                Message.Success("分配角色成功");
+            }
+            else
+            {
+                var userRoles = await UserRoleRepo.ListByUserAsync(selectedUser.Id);
+                var userRole = userRoles.FirstOrDefault(ur => ur.RoleId == role.Id);
+                if (userRole is not null)
+                {
+                    await UserRoleRepo.DeleteAsync(userRole.Id);
+                }
+                userRoleIds.Remove(role.Id);
+                Message.Success("取消角色成功");
+            }
+        }
+        catch
+        {
+            Message.Error("操作失败");
+        }
+    }
+}
