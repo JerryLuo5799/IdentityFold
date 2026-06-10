@@ -5,6 +5,9 @@
 @inject NavigationManager Navigation
 @inject IMessageService Message
 
+@using System.Text.Json
+@using IdentityFold.Infrastructure.OpenIddict.Entities
+
 <h2>@(Id == 0 ? "新增应用" : "编辑应用")</h2>
 
 <Form Model="model" OnFinish="OnSubmit" LabelColSpan="4" WrapperColSpan="16">
@@ -17,6 +20,18 @@
         </FormItem>
         <FormItem Label="图标 URL">
             <Input @bind-Value="model.IconUrl" />
+        </FormItem>
+        @if (Id > 0 && !string.IsNullOrEmpty(clientId))
+        {
+            <FormItem Label="Client ID">
+                <Input Value="clientId" ReadOnly />
+            </FormItem>
+        }
+        <FormItem Label="登录回调地址">
+            <Input @bind-Value="redirectUrisText" Placeholder="多个地址用逗号分隔，例如：https://app.example.com/callback" />
+        </FormItem>
+        <FormItem Label="登出回调地址">
+            <Input @bind-Value="postLogoutRedirectUrisText" Placeholder="多个地址用逗号分隔，例如：https://app.example.com/logout-callback" />
         </FormItem>
         <FormItem Label="状态">
             <Select TItemValue="ApplicationStatus" TItem="ApplicationStatus" @bind-Value="model.Status">
@@ -42,6 +57,9 @@
     [Parameter] public long Id { get; set; }
     private Application model = new();
     private string clientSecret = "";
+    private string clientId = "";
+    private string redirectUrisText = "";
+    private string postLogoutRedirectUrisText = "";
 
     protected override async Task OnInitializedAsync()
     {
@@ -53,6 +71,20 @@
                 if (app is not null)
                 {
                     model = app;
+
+                    if (!string.IsNullOrEmpty(model.OpenIddictApplicationId))
+                    {
+                        var oidcApp = await Db.Select<OidcApplication>()
+                            .Where(o => o.Id == long.Parse(model.OpenIddictApplicationId))
+                            .FirstAsync();
+
+                        if (oidcApp is not null)
+                        {
+                            clientId = oidcApp.ClientId ?? "";
+                            redirectUrisText = DeserializeUris(oidcApp.RedirectUris);
+                            postLogoutRedirectUrisText = DeserializeUris(oidcApp.PostLogoutRedirectUris);
+                        }
+                    }
                 }
             }
         }
@@ -68,13 +100,18 @@
         {
             if (Id == 0)
             {
+                var redirectUris = ParseUris(redirectUrisText);
+                var postLogoutUris = ParseUris(postLogoutRedirectUrisText);
+
                 var oidcApp = new OidcApplication
                 {
                     ClientId = $"app-{Guid.NewGuid():N}",
                     ClientSecret = Guid.NewGuid().ToString("N"),
                     ClientType = "confidential",
                     ConsentType = "implicit",
-                    DisplayName = model.Name
+                    DisplayName = model.Name,
+                    RedirectUris = SerializeUris(redirectUris),
+                    PostLogoutRedirectUris = SerializeUris(postLogoutUris)
                 };
                 await Db.Insert(oidcApp).ExecuteAffrowsAsync();
                 model.OpenIddictApplicationId = oidcApp.Id.ToString();
@@ -84,6 +121,24 @@
             }
             else
             {
+                if (!string.IsNullOrEmpty(model.OpenIddictApplicationId))
+                {
+                    var redirectUris = ParseUris(redirectUrisText);
+                    var postLogoutUris = ParseUris(postLogoutRedirectUrisText);
+
+                    var oidcApp = await Db.Select<OidcApplication>()
+                        .Where(o => o.Id == long.Parse(model.OpenIddictApplicationId))
+                        .FirstAsync();
+
+                    if (oidcApp is not null)
+                    {
+                        oidcApp.DisplayName = model.Name;
+                        oidcApp.RedirectUris = SerializeUris(redirectUris);
+                        oidcApp.PostLogoutRedirectUris = SerializeUris(postLogoutUris);
+                        await Db.Update<OidcApplication>().SetSource(oidcApp).ExecuteAffrowsAsync();
+                    }
+                }
+
                 await AppRepo.UpdateAsync(model);
                 Message.Success("更新成功");
             }
@@ -98,5 +153,27 @@
     private void NavigateBack()
     {
         Navigation.NavigateTo("/admin/applications");
+    }
+
+    private static string[] ParseUris(string input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return Array.Empty<string>();
+
+        return input.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    private static string SerializeUris(string[] uris)
+    {
+        return uris.Length == 0 ? null! : JsonSerializer.Serialize(uris);
+    }
+
+    private static string DeserializeUris(string? json)
+    {
+        if (string.IsNullOrEmpty(json))
+            return "";
+
+        var uris = JsonSerializer.Deserialize<string[]>(json);
+        return uris is null ? "" : string.Join(", ", uris);
     }
 }
