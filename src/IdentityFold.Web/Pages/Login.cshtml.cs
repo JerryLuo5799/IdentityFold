@@ -46,6 +46,19 @@ public class LoginModel : PageModel
             return Page();
         }
 
+        if (user.MfaEnabled)
+        {
+            TempData["MfaUserId"] = user.Id.ToString();
+            TempData["MfaReturnUrl"] = ReturnUrl;
+            return RedirectToPage("/MfaVerify");
+        }
+
+        await CompleteLoginAsync(user);
+        return LocalRedirect(ReturnUrl);
+    }
+
+    private async Task CompleteLoginAsync(User user)
+    {
         await _logRepo.CreateAsync(new LoginLog
         {
             UserId = user.Id,
@@ -64,7 +77,5 @@ public class LoginModel : PageModel
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
-
-        return LocalRedirect(ReturnUrl);
     }
 }

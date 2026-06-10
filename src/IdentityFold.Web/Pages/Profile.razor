@@ -1,0 +1,139 @@
+@page "/profile"
+@attribute [Authorize]
+@inject IUserRepository UserRepo
+@inject IAuthService AuthService
+@inject IMfaService MfaService
+@inject IMessageService Message
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthStateProvider
+
+<h2>个人设置</h2>
+
+<Card Title="基本信息" Class="mb-3">
+    <p><strong>用户名:</strong> @user?.Username</p>
+    <p><strong>邮箱:</strong> @user?.Email</p>
+</Card>
+
+<Card Title="双因素认证 (MFA)" Class="mb-3">
+    @if (user?.MfaEnabled == true)
+    {
+        <p><Tag Color="TagColor.Green">已启用</Tag></p>
+        <Button Danger OnClick="ShowDisableModal">禁用 MFA</Button>
+    }
+    else
+    {
+        <p><Tag>未启用</Tag></p>
+        <Button Type="@ButtonType.Primary" OnClick="StartMfaSetup">启用 MFA</Button>
+    }
+</Card>
+
+@if (showQrCode)
+{
+    <Modal Title="设置 MFA" Visible="true" OnCancel="() => showQrCode = false" Footer="null">
+        <p>请使用 Authenticator 应用扫描下方二维码：</p>
+        <div class="text-center mb-3">
+            <img src="@qrCodeImage" alt="MFA QR Code" style="max-width: 200px;" />
+        </div>
+        <p>或者手动输入密钥：<code>@pendingSecret</code></p>
+        <Form Model="verifyModel" OnFinish="ConfirmMfaSetup">
+            <FormItem Label="验证码">
+                <Input @bind-Value="verifyModel.Code" MaxLength="6" Placeholder="输入 6 位验证码" />
+            </FormItem>
+            <Button Type="@ButtonType.Primary" HtmlType="submit">确认启用</Button>
+        </Form>
+    </Modal>
+}
+
+@if (showDisableModal)
+{
+    <Modal Title="禁用 MFA" Visible="true" OnCancel="() => showDisableModal = false" Footer="null">
+        <p>请输入密码以确认禁用 MFA：</p>
+        <Form Model="disableModel" OnFinish="ConfirmDisableMfa">
+            <FormItem Label="密码">
+                <InputPassword @bind-Value="disableModel.Password" />
+            </FormItem>
+            <Button Type="@ButtonType.Primary" HtmlType="submit" Danger>确认禁用</Button>
+        </Form>
+    </Modal>
+}
+
+@code {
+    private User? user;
+    private bool showQrCode = false;
+    private bool showDisableModal = false;
+    private string qrCodeImage = "";
+    private string pendingSecret = "";
+
+    private class VerifyModel { public string Code { get; set; } = ""; }
+    private VerifyModel verifyModel = new();
+
+    private class DisableModel { public string Password { get; set; } = ""; }
+    private DisableModel disableModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userIdStr = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (!string.IsNullOrEmpty(userIdStr) && long.TryParse(userIdStr, out var userId))
+        {
+            user = await UserRepo.FindByIdAsync(userId);
+        }
+    }
+
+    private void StartMfaSetup()
+    {
+        pendingSecret = MfaService.GenerateSecret();
+        var uri = MfaService.GetQrCodeUri(user?.Username ?? "", pendingSecret);
+        qrCodeImage = GenerateQrCodeBase64(uri);
+        showQrCode = true;
+    }
+
+    private string GenerateQrCodeBase64(string text)
+    {
+        using var qrGenerator = new QRCoder.QRCodeGenerator();
+        using var qrCodeData = qrGenerator.CreateQrCode(text, QRCoder.QRCodeGenerator.ECCLevel.Q);
+        using var qrCode = new QRCoder.PngByteQRCode(qrCodeData);
+        var bytes = qrCode.GetGraphic(20);
+        return "data:image/png;base64," + Convert.ToBase64String(bytes);
+    }
+
+    private async Task ConfirmMfaSetup()
+    {
+        if (user is null) return;
+
+        if (!MfaService.ValidateCode(pendingSecret, verifyModel.Code, DateTime.UtcNow))
+        {
+            Message.Error("验证码错误，请重试");
+            return;
+        }
+
+        user.MfaSecret = pendingSecret;
+        user.MfaEnabled = true;
+        await UserRepo.UpdateAsync(user);
+        showQrCode = false;
+        Message.Success("MFA 已启用");
+    }
+
+    private void ShowDisableModal()
+    {
+        showDisableModal = true;
+    }
+
+    private async Task ConfirmDisableMfa()
+    {
+        if (user is null) return;
+
+        var validated = await AuthService.ValidateCredentialsAsync(user.Username, disableModel.Password);
+        if (validated is null)
+        {
+            Message.Error("密码错误");
+            return;
+        }
+
+        user.MfaEnabled = false;
+        user.MfaSecret = null;
+        await UserRepo.UpdateAsync(user);
+        showDisableModal = false;
+        Message.Success("MFA 已禁用");
+    }
+}

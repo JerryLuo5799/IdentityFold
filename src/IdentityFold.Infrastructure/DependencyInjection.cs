@@ -52,6 +52,7 @@ public static class DependencyInjection
         // Auth
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPermissionService, PermissionService>();
+        services.AddScoped<IMfaService, MfaService>();
 
         return services;
     }

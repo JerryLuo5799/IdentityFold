@@ -1,0 +1,23 @@
+@page
+@model IdentityFold.Web.Pages.MfaVerifyModel
+@{
+    ViewData["Title"] = "MFA 验证";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-4">
+        <h3 class="text-center mb-4">双因素认证</h3>
+        @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+        {
+            <div class="alert alert-danger">@Model.ErrorMessage</div>
+        }
+        <form method="post">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div class="form-group mb-3">
+                <label>请输入 authenticator 应用中的 6 位验证码</label>
+                <input asp-for="Code" class="form-control" maxlength="6" autocomplete="off" autofocus />
+            </div>
+            <button type="submit" class="btn btn-primary w-100">验证</button>
+        </form>
+    </div>
+</div>
