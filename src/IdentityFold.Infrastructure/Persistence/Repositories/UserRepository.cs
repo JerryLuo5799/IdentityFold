@@ -1,5 +1,6 @@
 using FreeSql;
 using IdentityFold.Core.Entities;
+using IdentityFold.Core.Enums;
 using IdentityFold.Core.Interfaces.Repositories;
 
 namespace IdentityFold.Infrastructure.Persistence.Repositories;
@@ -53,19 +54,18 @@ public class UserRepository : BaseRepository<User>, IUserRepository
           .Where(u => u.Email == email && (excludeId == null || u.Id != excludeId))
           .AnyAsync();
 
-    public async Task IncrementFailedLoginAsync(long userId)
+    public async Task<User?> IncrementFailedLoginAsync(long userId)
     {
-        var user = await Db.Select<User>().Where(u => u.Id == userId).FirstAsync();
-        if (user != null)
-        {
-            user.FailedLoginCount++;
-            await Db.Update<User>().SetSource(user).ExecuteAffrowsAsync();
-        }
+        await Db.Update<User>().Where(u => u.Id == userId)
+            .Set(u => u.FailedLoginCount + 1)
+            .ExecuteAffrowsAsync();
+        return await Db.Select<User>().Where(u => u.Id == userId).FirstAsync();
     }
 
     public Task ResetFailedLoginAsync(long userId) =>
         Db.Update<User>().Where(u => u.Id == userId)
           .Set(u => u.FailedLoginCount, 0)
           .Set(u => u.LockoutUntil, (DateTime?)null)
+          .Set(u => u.Status, UserStatus.Active)
           .ExecuteAffrowsAsync();
 }

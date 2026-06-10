@@ -12,6 +12,6 @@ public interface IUserRepository
     Task UpdateAsync(User user);
     Task<bool> ExistsUsernameAsync(string username, long? excludeId = null);
     Task<bool> ExistsEmailAsync(string email, long? excludeId = null);
-    Task IncrementFailedLoginAsync(long userId);
+    Task<User?> IncrementFailedLoginAsync(long userId);
     Task ResetFailedLoginAsync(long userId);
 }
