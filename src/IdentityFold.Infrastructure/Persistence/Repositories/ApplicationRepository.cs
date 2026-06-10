@@ -39,8 +39,4 @@ public class ApplicationRepository : BaseRepository<Application>, IApplicationRe
     public Task DeleteAsync(long id) =>
         Db.Delete<Application>().Where(a => a.Id == id).ExecuteAffrowsAsync();
 
-    public Task<bool> ExistsNameAsync(string name, long? excludeId = null) =>
-        Db.Select<Application>()
-          .Where(a => a.Name == name && (excludeId == null || a.Id != excludeId))
-          .AnyAsync();
 }

@@ -10,5 +10,4 @@ public interface IApplicationRepository
     Task<Application> CreateAsync(Application application);
     Task UpdateAsync(Application application);
     Task DeleteAsync(long id);
-    Task<bool> ExistsNameAsync(string name, long? excludeId = null);
 }

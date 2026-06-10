@@ -10,7 +10,6 @@ public interface IPermissionRepository
     Task<Permission> CreateAsync(Permission permission);
     Task UpdateAsync(Permission permission);
     Task DeleteAsync(long id);
-    Task<bool> ExistsCodeAsync(string code, long? excludeId = null);
     Task<List<Permission>> ListByUserAsync(long userId);
     Task<List<Permission>> ListByRoleAsync(long roleId);
 }

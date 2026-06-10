@@ -41,11 +41,6 @@ public class PermissionRepository : BaseRepository<Permission>, IPermissionRepos
     public Task DeleteAsync(long id) =>
         Db.Delete<Permission>().Where(p => p.Id == id).ExecuteAffrowsAsync();
 
-    public Task<bool> ExistsCodeAsync(string code, long? excludeId = null) =>
-        Db.Select<Permission>()
-          .Where(p => p.Code == code && (excludeId == null || p.Id != excludeId))
-          .AnyAsync();
-
     public Task<List<Permission>> ListByUserAsync(long userId) =>
         Db.Select<Permission, UserPermission>()
           .InnerJoin((p, up) => p.Id == up.PermissionId)
