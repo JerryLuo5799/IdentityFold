@@ -13,21 +13,56 @@ services:
       - Database__Type=${DB_TYPE:-mysql}
       - Snowflake__WorkerId=1
     depends_on:
-      - mysql
-      - redis
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  identityfold-api:
+    build:
+      context: .
+      dockerfile: src/IdentityFold.OpenApi/Dockerfile
+    ports:
+      - "5002:5002"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:5002
+      - ConnectionStrings__Default=Server=mysql;Port=3306;Database=identityfold;Uid=root;Pwd=${MYSQL_ROOT_PASSWORD};
+      - Database__Type=${DB_TYPE:-mysql}
+      - Snowflake__WorkerId=2
+      - OpenIddict__Issuer=http://identityfold-web:5001/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      identityfold-web:
+        condition: service_started
 
   mysql:
     image: mysql:8
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-identityfold}
       MYSQL_DATABASE: identityfold
+    ports:
+      - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   redis:
     image: redis:7-alpine
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
 volumes:
   mysql_data:
