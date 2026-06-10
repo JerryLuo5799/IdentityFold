@@ -1,0 +1,142 @@
+@page "/admin/gateway-routes/edit/{Id:long}"
+@attribute [Authorize]
+@inject IGatewayRouteRepository RouteRepo
+@inject IGatewayDestinationRepository DestRepo
+@inject IdentityFold.Web.Gateway.DatabaseProxyConfigProvider ProxyConfig
+@inject NavigationManager Navigation
+@inject IMessageService Message
+
+<h2>@(Id == 0 ? "新增路由" : "编辑路由")</h2>
+
+<Form Model="model" OnFinish="OnSubmit" LabelColSpan="4" WrapperColSpan="16">
+    <FormItem Label="名称" Required>
+        <Input @bind-Value="model.Name" />
+    </FormItem>
+    <FormItem Label="路由ID" Required>
+        <Input @bind-Value="model.RouteId" Disabled="Id > 0" />
+    </FormItem>
+    <FormItem Label="匹配路径" Required>
+        <Input @bind-Value="model.MatchPath" Placeholder="/api/orders/{**catch-all}" />
+    </FormItem>
+    <FormItem Label="匹配方法">
+        <Input @bind-Value="model.MatchMethods" Placeholder="GET,POST,PUT（留空匹配所有）" />
+    </FormItem>
+    <FormItem Label="路径前缀移除">
+        <Input @bind-Value="model.TransformPathPrefix" Placeholder="/api/orders" />
+    </FormItem>
+    <FormItem Label="优先级">
+        <AntDesign.InputNumber TValue="int" @bind-Value="model.Order" />
+    </FormItem>
+    <FormItem Label="启用">
+        <Switch @bind-Value="model.Enabled" />
+    </FormItem>
+    <FormItem Label="目标地址">
+        @foreach (var dest in destinations)
+        {
+            <div class="d-flex mb-2" style="gap: 8px;">
+                <Input @bind-Value="dest.Address" Placeholder="http://localhost:5003" Style="width: 300px;" />
+                <Button Danger OnClick="() => RemoveDestination(dest)">删除</Button>
+            </div>
+        }
+        <Button OnClick="AddDestination">添加目标地址</Button>
+    </FormItem>
+    <FormItem WrapperColOffset="4">
+        <Button Type="@ButtonType.Primary" HtmlType="submit">保存</Button>
+        <Button OnClick="NavigateBack">取消</Button>
+    </FormItem>
+</Form>
+
+@code {
+    [Parameter] public long Id { get; set; }
+    private GatewayRoute model = new();
+    private List<DestinationFormModel> destinations = new();
+
+    private class DestinationFormModel
+    {
+        public long? Id { get; set; }
+        public string Address { get; set; } = "";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (Id > 0)
+            {
+                var route = await RouteRepo.FindByIdAsync(Id);
+                if (route is not null)
+                {
+                    model = route;
+                    var existing = await DestRepo.GetByRouteIdAsync(Id);
+                    destinations = existing.Select(d => new DestinationFormModel
+                    {
+                        Id = d.Id,
+                        Address = d.Address
+                    }).ToList();
+                }
+            }
+        }
+        catch
+        {
+            Message.Error("加载数据失败");
+        }
+    }
+
+    private void AddDestination()
+    {
+        destinations.Add(new DestinationFormModel());
+    }
+
+    private void RemoveDestination(DestinationFormModel dest)
+    {
+        destinations.Remove(dest);
+    }
+
+    private async Task OnSubmit()
+    {
+        try
+        {
+            if (Id == 0)
+            {
+                var created = await RouteRepo.CreateAsync(model);
+                Id = created.Id;
+            }
+            else
+            {
+                await RouteRepo.UpdateAsync(model);
+            }
+
+            // Delete old destinations and insert new ones
+            await DestRepo.DeleteByRouteIdAsync(Id);
+            for (int i = 0; i < destinations.Count; i++)
+            {
+                var dest = destinations[i];
+                if (!string.IsNullOrWhiteSpace(dest.Address))
+                {
+                    await DestRepo.CreateAsync(new GatewayDestination
+                    {
+                        RouteId = Id,
+                        DestinationId = $"dest-{i}",
+                        Address = dest.Address.Trim(),
+                        Enabled = true
+                    });
+                }
+            }
+
+            // Reload YARP config
+            await ProxyConfig.ReloadAsync();
+
+            Message.Success("保存成功");
+            Navigation.NavigateTo("/admin/gateway-routes");
+        }
+        catch
+        {
+            Message.Error("保存失败");
+        }
+    }
+
+    private void NavigateBack()
+    {
+        Navigation.NavigateTo("/admin/gateway-routes");
+    }
+}
