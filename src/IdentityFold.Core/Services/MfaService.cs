@@ -14,7 +14,7 @@ public class MfaService : IMfaService
 
     public string GenerateSecret()
     {
-        var bytes = new byte[20]; // 160 bits
+        var bytes = new byte[SecretLength * 5 / 8]; // 160 bits = 20 bytes
         RandomNumberGenerator.Fill(bytes);
         return ToBase32String(bytes);
     }
