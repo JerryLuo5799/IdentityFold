@@ -5,7 +5,9 @@ using IdentityFold.Core.Interfaces.Services;
 using IdentityFold.Infrastructure;
 using IdentityFold.Infrastructure.OpenIddict.Entities;
 using IdentityFold.Infrastructure.OpenIddict.Stores;
+using IdentityFold.Web.Gateway;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Yarp.ReverseProxy.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -62,9 +64,13 @@ builder.Services.AddOpenIddict()
         options.UseAspNetCore();
     });
 
+builder.Services.AddSingleton<DatabaseProxyConfigProvider>();
+builder.Services.AddSingleton<IProxyConfigProvider>(sp => sp.GetRequiredService<DatabaseProxyConfigProvider>());
+builder.Services.AddReverseProxy();
+
 var app = builder.Build();
 
-// Initialize default admin
+// Initialize default admin and gateway config
 using (var scope = app.Services.CreateScope())
 {
     var userRepo    = scope.ServiceProvider.GetRequiredService<IUserRepository>();
@@ -79,6 +85,9 @@ using (var scope = app.Services.CreateScope())
             Status       = UserStatus.Active
         });
     }
+
+    var proxyConfig = scope.ServiceProvider.GetRequiredService<DatabaseProxyConfigProvider>();
+    await proxyConfig.ReloadAsync();
 }
 
 if (!app.Environment.IsDevelopment()) { app.UseExceptionHandler("/Error"); app.UseHsts(); }
@@ -87,6 +96,8 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<GatewayUserContextMiddleware>();
+app.MapReverseProxy();
 app.MapRazorPages();
 app.MapBlazorHub();
 app.MapFallbackToPage("/_Host");
