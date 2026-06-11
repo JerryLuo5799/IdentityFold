@@ -1,11 +1,15 @@
 @page "/profile"
 @attribute [Authorize]
+@using IdentityFold.Web.Session
+@using IdentityFold.Core.Interfaces.Repositories
 @inject IUserRepository UserRepo
+@inject IUserExternalLoginRepository ExtLoginRepo
 @inject IAuthService AuthService
 @inject IMfaService MfaService
 @inject IMessageService Message
 @inject NavigationManager Navigation
 @inject AuthenticationStateProvider AuthStateProvider
+@inject ISessionStore SessionStore
 
 <h2>个人设置</h2>
 
@@ -24,6 +28,58 @@
     {
         <p><Tag>未启用</Tag></p>
         <Button Type="@ButtonType.Primary" OnClick="StartMfaSetup">启用 MFA</Button>
+    }
+</Card>
+
+<Card Title="活跃会话" Class="mb-3">
+    @if (sessions.Any())
+    {
+        <Table DataSource="sessions" TItem="UserSession" RowKey="x => x.SessionId" HidePagination="true">
+            <Column Title="IP 地址" TData="string" DataIndex="IpAddress" />
+            <Column Title="浏览器/设备" TData="string" DataIndex="UserAgent" />
+            <Column Title="创建时间" TData="DateTime" DataIndex="CreatedAt" />
+            <Column Title="状态" TData="string">
+                @if (context.SessionId == currentSessionId)
+                {
+                    <Tag Color="TagColor.Green">当前会话</Tag>
+                }
+                else
+                {
+                    <Tag>其他会话</Tag>
+                }
+            </Column>
+            <ActionColumn Title="操作">
+                @if (context.SessionId != currentSessionId)
+                {
+                    <Button Danger OnClick="() => RevokeSession(context.SessionId)">登出</Button>
+                }
+            </ActionColumn>
+        </Table>
+        <div class="mt-3">
+            <Button Danger OnClick="RevokeAllOtherSessions">登出所有其他设备</Button>
+        </div>
+    }
+    else
+    {
+        <p>暂无活跃会话。</p>
+    }
+</Card>
+
+<Card Title="关联账号" Class="mb-3">
+    @if (externalLogins.Any())
+    {
+        <Table DataSource="externalLogins" TItem="UserExternalLogin" HidePagination="true">
+            <PropertyColumn Property="e => e.Provider" Title="提供商" />
+            <PropertyColumn Property="e => e.ProviderUserId" Title="外部用户 ID" />
+            <PropertyColumn Property="e => e.CreatedAt" Title="绑定时间" />
+            <ActionColumn Title="操作">
+                <Button Danger OnClick="() => UnlinkExternalLogin(context.Id)">解除绑定</Button>
+            </ActionColumn>
+        </Table>
+    }
+    else
+    {
+        <p style="color:#8c8c8c">暂无关联的第三方账号</p>
     }
 </Card>
 
@@ -63,6 +119,9 @@
     private bool showDisableModal = false;
     private string qrCodeImage = "";
     private string pendingSecret = "";
+    private List<UserSession> sessions = new();
+    private List<UserExternalLogin> externalLogins = new();
+    private string? currentSessionId;
 
     private class VerifyModel { public string Code { get; set; } = ""; }
     private VerifyModel verifyModel = new();
@@ -77,6 +136,14 @@
         if (!string.IsNullOrEmpty(userIdStr) && long.TryParse(userIdStr, out var userId))
         {
             user = await UserRepo.FindByIdAsync(userId);
+        }
+
+        var sessionIdClaim = authState.User.FindFirst("session_id")?.Value;
+        currentSessionId = sessionIdClaim;
+        if (user is not null)
+        {
+            sessions = (await SessionStore.GetByUserAsync(user.Id)).ToList();
+            externalLogins = (await ExtLoginRepo.GetByUserAsync(user.Id)).ToList();
         }
     }
 
@@ -135,5 +202,30 @@
         await UserRepo.UpdateAsync(user);
         showDisableModal = false;
         Message.Success("MFA 已禁用");
+    }
+
+    private async Task RevokeSession(string sessionId)
+    {
+        await SessionStore.DeleteAsync(sessionId);
+        sessions = (await SessionStore.GetByUserAsync(user!.Id)).ToList();
+        Message.Success("已登出该设备");
+    }
+
+    private async Task RevokeAllOtherSessions()
+    {
+        if (user is null || string.IsNullOrEmpty(currentSessionId)) return;
+        await SessionStore.DeleteByUserAsync(user.Id, currentSessionId);
+        sessions = (await SessionStore.GetByUserAsync(user.Id)).ToList();
+        Message.Success("已登出所有其他设备");
+    }
+
+    private async Task UnlinkExternalLogin(long id)
+    {
+        await ExtLoginRepo.DeleteAsync(id);
+        if (user is not null)
+        {
+            externalLogins = (await ExtLoginRepo.GetByUserAsync(user.Id)).ToList();
+        }
+        Message.Success("已解除绑定");
     }
 }

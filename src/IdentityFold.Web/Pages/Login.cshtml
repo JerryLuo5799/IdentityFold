@@ -31,6 +31,17 @@
         @Html.AntiForgeryToken()
         <button type="submit">登录</button>
     </form>
+    <div style="margin-top:16px;border-top:1px solid #e8e8e8;padding-top:16px">
+        <p style="text-align:center;color:#8c8c8c;font-size:13px;margin-bottom:12px">或通过以下方式登录</p>
+        <a href="/ExternalLogin?provider=Google&returnUrl=@System.Net.WebUtility.UrlEncode(Model.ReturnUrl)"
+           style="display:block;width:100%;padding:10px;background:#db4437;color:#fff;border:none;border-radius:6px;font-size:14px;text-align:center;text-decoration:none;margin-bottom:8px">
+            使用 Google 登录
+        </a>
+        <a href="/ExternalLogin?provider=GitHub&returnUrl=@System.Net.WebUtility.UrlEncode(Model.ReturnUrl)"
+           style="display:block;width:100%;padding:10px;background:#24292f;color:#fff;border:none;border-radius:6px;font-size:14px;text-align:center;text-decoration:none">
+            使用 GitHub 登录
+        </a>
+    </div>
 </div>
 </body>
 </html>

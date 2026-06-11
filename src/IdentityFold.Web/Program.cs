@@ -6,7 +6,10 @@ using IdentityFold.Infrastructure;
 using IdentityFold.Infrastructure.OpenIddict.Entities;
 using IdentityFold.Infrastructure.OpenIddict.Stores;
 using IdentityFold.Web.Gateway;
+using IdentityFold.Web.RateLimit;
+using IdentityFold.Web.Session;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using StackExchange.Redis;
 using Yarp.ReverseProxy.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,13 +19,37 @@ builder.Services.AddServerSideBlazor();
 builder.Services.AddAntDesign();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+var authBuilder = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
         options.LoginPath  = "/login";
         options.LogoutPath = "/logout";
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
     });
+
+var googleClientId = builder.Configuration["OAuth:Google:ClientId"];
+var googleClientSecret = builder.Configuration["OAuth:Google:ClientSecret"];
+if (!string.IsNullOrEmpty(googleClientId) && !string.IsNullOrEmpty(googleClientSecret))
+{
+    authBuilder.AddGoogle(options =>
+    {
+        options.ClientId = googleClientId;
+        options.ClientSecret = googleClientSecret;
+        options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    });
+}
+
+var githubClientId = builder.Configuration["OAuth:GitHub:ClientId"];
+var githubClientSecret = builder.Configuration["OAuth:GitHub:ClientSecret"];
+if (!string.IsNullOrEmpty(githubClientId) && !string.IsNullOrEmpty(githubClientSecret))
+{
+    authBuilder.AddGitHub(options =>
+    {
+        options.ClientId = githubClientId;
+        options.ClientSecret = githubClientSecret;
+        options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    });
+}
 
 builder.Services.AddAuthorization();
 
@@ -68,6 +95,16 @@ builder.Services.AddSingleton<DatabaseProxyConfigProvider>();
 builder.Services.AddSingleton<IProxyConfigProvider>(sp => sp.GetRequiredService<DatabaseProxyConfigProvider>());
 builder.Services.AddReverseProxy();
 
+var redisConnStr = builder.Configuration.GetConnectionString("Redis")
+    ?? builder.Configuration["Redis:ConnectionString"]
+    ?? "localhost:6379";
+
+builder.Services.AddSingleton<IConnectionMultiplexer>(
+    ConnectionMultiplexer.Connect(redisConnStr));
+
+builder.Services.AddSingleton<ISessionStore, RedisSessionStore>();
+builder.Services.AddSingleton<IRateLimiter, RedisRateLimiter>();
+
 var app = builder.Build();
 
 // Initialize default admin and gateway config
@@ -96,6 +133,7 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<SessionValidationMiddleware>();
 app.UseMiddleware<GatewayUserContextMiddleware>();
 app.MapReverseProxy();
 app.MapRazorPages();
