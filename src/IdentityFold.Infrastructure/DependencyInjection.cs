@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IMfaService, MfaService>();
+        services.AddSingleton<IPasswordPolicy, PasswordPolicy>();
 
         // Email
         services.AddScoped<IEmailService, SmtpEmailService>();
