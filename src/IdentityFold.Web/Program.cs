@@ -6,6 +6,7 @@ using IdentityFold.Infrastructure;
 using IdentityFold.Infrastructure.OpenIddict.Entities;
 using IdentityFold.Infrastructure.OpenIddict.Stores;
 using IdentityFold.Web.Gateway;
+using IdentityFold.Web.RateLimit;
 using IdentityFold.Web.Session;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using StackExchange.Redis;
@@ -78,6 +79,7 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(
     ConnectionMultiplexer.Connect(redisConnStr));
 
 builder.Services.AddSingleton<ISessionStore, RedisSessionStore>();
+builder.Services.AddSingleton<IRateLimiter, RedisRateLimiter>();
 
 var app = builder.Build();
 

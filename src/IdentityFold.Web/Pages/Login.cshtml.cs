@@ -3,6 +3,7 @@ using IdentityFold.Core.Entities;
 using IdentityFold.Core.Enums;
 using IdentityFold.Core.Interfaces.Repositories;
 using IdentityFold.Core.Interfaces.Services;
+using IdentityFold.Web.RateLimit;
 using IdentityFold.Web.Session;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -16,12 +17,14 @@ public class LoginModel : PageModel
     private readonly IAuthService _auth;
     private readonly ILoginLogRepository _logRepo;
     private readonly ISessionStore _sessionStore;
+    private readonly IRateLimiter _rateLimiter;
 
-    public LoginModel(IAuthService auth, ILoginLogRepository logRepo, ISessionStore sessionStore)
+    public LoginModel(IAuthService auth, ILoginLogRepository logRepo, ISessionStore sessionStore, IRateLimiter rateLimiter)
     {
         _auth = auth;
         _logRepo = logRepo;
         _sessionStore = sessionStore;
+        _rateLimiter = rateLimiter;
     }
 
     [BindProperty] public string Username { get; set; } = string.Empty;
@@ -33,6 +36,14 @@ public class LoginModel : PageModel
     public async Task<IActionResult> OnPostAsync(string password, string? returnUrl = null)
     {
         ReturnUrl = returnUrl ?? "/";
+
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (!await _rateLimiter.IsAllowedAsync($"login:{ip}", 5, TimeSpan.FromMinutes(5)))
+        {
+            ErrorMessage = "登录尝试过于频繁，请 5 分钟后再试";
+            return Page();
+        }
+
         var user = await _auth.ValidateCredentialsAsync(Username, password);
 
         if (user is null)

@@ -3,6 +3,7 @@ using IdentityFold.Core.Entities;
 using IdentityFold.Core.Enums;
 using IdentityFold.Core.Interfaces.Repositories;
 using IdentityFold.Core.Interfaces.Services;
+using IdentityFold.Web.RateLimit;
 using IdentityFold.Web.Session;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -17,13 +18,15 @@ public class MfaVerifyModel : PageModel
     private readonly IMfaService _mfaService;
     private readonly ILoginLogRepository _logRepo;
     private readonly ISessionStore _sessionStore;
+    private readonly IRateLimiter _rateLimiter;
 
-    public MfaVerifyModel(IUserRepository userRepo, IMfaService mfaService, ILoginLogRepository logRepo, ISessionStore sessionStore)
+    public MfaVerifyModel(IUserRepository userRepo, IMfaService mfaService, ILoginLogRepository logRepo, ISessionStore sessionStore, IRateLimiter rateLimiter)
     {
         _userRepo = userRepo;
         _mfaService = mfaService;
         _logRepo = logRepo;
         _sessionStore = sessionStore;
+        _rateLimiter = rateLimiter;
     }
 
     [BindProperty] public string Code { get; set; } = string.Empty;
@@ -47,6 +50,15 @@ public class MfaVerifyModel : PageModel
         if (TempData["MfaUserId"] is not string userIdStr || !long.TryParse(userIdStr, out var userId))
         {
             return RedirectToPage("/Login");
+        }
+
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (!await _rateLimiter.IsAllowedAsync($"mfa:{ip}", 5, TimeSpan.FromMinutes(5)))
+        {
+            ErrorMessage = "验证尝试过于频繁，请 5 分钟后再试";
+            TempData.Keep("MfaUserId");
+            TempData.Keep("MfaReturnUrl");
+            return Page();
         }
 
         var user = await _userRepo.FindByIdAsync(userId);
