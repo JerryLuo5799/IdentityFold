@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IUserPermissionRepository,    UserPermissionRepository>();
         services.AddScoped<IGatewayRouteRepository,      GatewayRouteRepository>();
         services.AddScoped<IGatewayDestinationRepository, GatewayDestinationRepository>();
+        services.AddScoped<IUserExternalLoginRepository,  UserExternalLoginRepository>();
 
         // OpenIddict stores (registered as scoped for DI compatibility)
         services.AddScoped<FreeSqlApplicationStore>();

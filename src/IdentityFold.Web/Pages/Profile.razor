@@ -1,7 +1,9 @@
 @page "/profile"
 @attribute [Authorize]
 @using IdentityFold.Web.Session
+@using IdentityFold.Core.Interfaces.Repositories
 @inject IUserRepository UserRepo
+@inject IUserExternalLoginRepository ExtLoginRepo
 @inject IAuthService AuthService
 @inject IMfaService MfaService
 @inject IMessageService Message
@@ -63,6 +65,24 @@
     }
 </Card>
 
+<Card Title="关联账号" Class="mb-3">
+    @if (externalLogins.Any())
+    {
+        <Table DataSource="externalLogins" TItem="UserExternalLogin" HidePagination="true">
+            <PropertyColumn Property="e => e.Provider" Title="提供商" />
+            <PropertyColumn Property="e => e.ProviderUserId" Title="外部用户 ID" />
+            <PropertyColumn Property="e => e.CreatedAt" Title="绑定时间" />
+            <ActionColumn Title="操作">
+                <Button Danger OnClick="() => UnlinkExternalLogin(context.Id)">解除绑定</Button>
+            </ActionColumn>
+        </Table>
+    }
+    else
+    {
+        <p style="color:#8c8c8c">暂无关联的第三方账号</p>
+    }
+</Card>
+
 @if (showQrCode)
 {
     <Modal Title="设置 MFA" Visible="true" OnCancel="() => showQrCode = false" Footer="null">
@@ -100,6 +120,7 @@
     private string qrCodeImage = "";
     private string pendingSecret = "";
     private List<UserSession> sessions = new();
+    private List<UserExternalLogin> externalLogins = new();
     private string? currentSessionId;
 
     private class VerifyModel { public string Code { get; set; } = ""; }
@@ -122,6 +143,7 @@
         if (user is not null)
         {
             sessions = (await SessionStore.GetByUserAsync(user.Id)).ToList();
+            externalLogins = (await ExtLoginRepo.GetByUserAsync(user.Id)).ToList();
         }
     }
 
@@ -195,5 +217,15 @@
         await SessionStore.DeleteByUserAsync(user.Id, currentSessionId);
         sessions = (await SessionStore.GetByUserAsync(user.Id)).ToList();
         Message.Success("已登出所有其他设备");
+    }
+
+    private async Task UnlinkExternalLogin(long id)
+    {
+        await ExtLoginRepo.DeleteAsync(id);
+        if (user is not null)
+        {
+            externalLogins = (await ExtLoginRepo.GetByUserAsync(user.Id)).ToList();
+        }
+        Message.Success("已解除绑定");
     }
 }
