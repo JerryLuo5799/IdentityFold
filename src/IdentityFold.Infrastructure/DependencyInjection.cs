@@ -2,6 +2,7 @@ using FreeSql;
 using IdentityFold.Core.Interfaces.Repositories;
 using IdentityFold.Core.Interfaces.Services;
 using IdentityFold.Core.Services;
+using IdentityFold.Infrastructure.Email;
 using IdentityFold.Infrastructure.License;
 using IdentityFold.Infrastructure.OpenIddict.Entities;
 using IdentityFold.Infrastructure.OpenIddict.Stores;
@@ -56,6 +57,9 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IMfaService, MfaService>();
+
+        // Email
+        services.AddScoped<IEmailService, SmtpEmailService>();
 
         return services;
     }

@@ -8,6 +8,7 @@ using IdentityFold.Infrastructure.OpenIddict.Stores;
 using IdentityFold.Web.Gateway;
 using IdentityFold.Web.RateLimit;
 using IdentityFold.Web.Session;
+using IdentityFold.Web.Verification;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using StackExchange.Redis;
 using Yarp.ReverseProxy.Configuration;
@@ -104,6 +105,7 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(
 
 builder.Services.AddSingleton<ISessionStore, RedisSessionStore>();
 builder.Services.AddSingleton<IRateLimiter, RedisRateLimiter>();
+builder.Services.AddSingleton<IVerificationCodeStore, RedisVerificationCodeStore>();
 
 var app = builder.Build();
 
