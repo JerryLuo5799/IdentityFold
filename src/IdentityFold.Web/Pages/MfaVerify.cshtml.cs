@@ -3,6 +3,7 @@ using IdentityFold.Core.Entities;
 using IdentityFold.Core.Enums;
 using IdentityFold.Core.Interfaces.Repositories;
 using IdentityFold.Core.Interfaces.Services;
+using IdentityFold.Web.Session;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -15,12 +16,14 @@ public class MfaVerifyModel : PageModel
     private readonly IUserRepository _userRepo;
     private readonly IMfaService _mfaService;
     private readonly ILoginLogRepository _logRepo;
+    private readonly ISessionStore _sessionStore;
 
-    public MfaVerifyModel(IUserRepository userRepo, IMfaService mfaService, ILoginLogRepository logRepo)
+    public MfaVerifyModel(IUserRepository userRepo, IMfaService mfaService, ILoginLogRepository logRepo, ISessionStore sessionStore)
     {
         _userRepo = userRepo;
         _mfaService = mfaService;
         _logRepo = logRepo;
+        _sessionStore = sessionStore;
     }
 
     [BindProperty] public string Code { get; set; } = string.Empty;
@@ -78,11 +81,23 @@ public class MfaVerifyModel : PageModel
             Status = LoginStatus.Success
         });
 
+        var sessionId = Guid.NewGuid().ToString("N");
+        await _sessionStore.CreateAsync(new UserSession
+        {
+            SessionId = sessionId,
+            UserId = user.Id,
+            Username = user.Username,
+            IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            UserAgent = Request.Headers.UserAgent.ToString(),
+            CreatedAt = DateTime.UtcNow
+        }, TimeSpan.FromHours(8));
+
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name,           user.Username),
-            new Claim(ClaimTypes.Email,          user.Email)
+            new Claim(ClaimTypes.Email,          user.Email),
+            new Claim("session_id",              sessionId)
         };
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,

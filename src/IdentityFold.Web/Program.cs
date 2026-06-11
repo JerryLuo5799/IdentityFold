@@ -6,7 +6,9 @@ using IdentityFold.Infrastructure;
 using IdentityFold.Infrastructure.OpenIddict.Entities;
 using IdentityFold.Infrastructure.OpenIddict.Stores;
 using IdentityFold.Web.Gateway;
+using IdentityFold.Web.Session;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using StackExchange.Redis;
 using Yarp.ReverseProxy.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -68,6 +70,15 @@ builder.Services.AddSingleton<DatabaseProxyConfigProvider>();
 builder.Services.AddSingleton<IProxyConfigProvider>(sp => sp.GetRequiredService<DatabaseProxyConfigProvider>());
 builder.Services.AddReverseProxy();
 
+var redisConnStr = builder.Configuration.GetConnectionString("Redis")
+    ?? builder.Configuration["Redis:ConnectionString"]
+    ?? "localhost:6379";
+
+builder.Services.AddSingleton<IConnectionMultiplexer>(
+    ConnectionMultiplexer.Connect(redisConnStr));
+
+builder.Services.AddSingleton<ISessionStore, RedisSessionStore>();
+
 var app = builder.Build();
 
 // Initialize default admin and gateway config
@@ -96,6 +107,7 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<SessionValidationMiddleware>();
 app.UseMiddleware<GatewayUserContextMiddleware>();
 app.MapReverseProxy();
 app.MapRazorPages();

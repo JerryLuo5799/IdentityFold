@@ -3,6 +3,7 @@ using IdentityFold.Core.Entities;
 using IdentityFold.Core.Enums;
 using IdentityFold.Core.Interfaces.Repositories;
 using IdentityFold.Core.Interfaces.Services;
+using IdentityFold.Web.Session;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -14,11 +15,13 @@ public class LoginModel : PageModel
 {
     private readonly IAuthService _auth;
     private readonly ILoginLogRepository _logRepo;
+    private readonly ISessionStore _sessionStore;
 
-    public LoginModel(IAuthService auth, ILoginLogRepository logRepo)
+    public LoginModel(IAuthService auth, ILoginLogRepository logRepo, ISessionStore sessionStore)
     {
         _auth = auth;
         _logRepo = logRepo;
+        _sessionStore = sessionStore;
     }
 
     [BindProperty] public string Username { get; set; } = string.Empty;
@@ -68,11 +71,23 @@ public class LoginModel : PageModel
             Status = LoginStatus.Success
         });
 
+        var sessionId = Guid.NewGuid().ToString("N");
+        await _sessionStore.CreateAsync(new UserSession
+        {
+            SessionId = sessionId,
+            UserId = user.Id,
+            Username = user.Username,
+            IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            UserAgent = Request.Headers.UserAgent.ToString(),
+            CreatedAt = DateTime.UtcNow
+        }, TimeSpan.FromHours(8));
+
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name,           user.Username),
-            new Claim(ClaimTypes.Email,          user.Email)
+            new Claim(ClaimTypes.Email,          user.Email),
+            new Claim("session_id",              sessionId)
         };
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
