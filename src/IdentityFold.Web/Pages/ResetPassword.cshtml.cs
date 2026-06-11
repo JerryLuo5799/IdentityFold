@@ -11,12 +11,14 @@ public class ResetPasswordModel : PageModel
     private readonly IUserRepository _userRepo;
     private readonly IAuthService _authService;
     private readonly IVerificationCodeStore _codeStore;
+    private readonly IPasswordPolicy _passwordPolicy;
 
-    public ResetPasswordModel(IUserRepository userRepo, IAuthService authService, IVerificationCodeStore codeStore)
+    public ResetPasswordModel(IUserRepository userRepo, IAuthService authService, IVerificationCodeStore codeStore, IPasswordPolicy passwordPolicy)
     {
         _userRepo = userRepo;
         _authService = authService;
         _codeStore = codeStore;
+        _passwordPolicy = passwordPolicy;
     }
 
     [BindProperty] public string Email { get; set; } = string.Empty;
@@ -36,6 +38,13 @@ public class ResetPasswordModel : PageModel
         if (NewPassword != ConfirmPassword)
         {
             ErrorMessage = "两次输入的密码不一致";
+            return Page();
+        }
+
+        var (valid, error) = _passwordPolicy.Validate(NewPassword);
+        if (!valid)
+        {
+            ErrorMessage = error;
             return Page();
         }
 

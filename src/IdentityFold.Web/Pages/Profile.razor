@@ -10,12 +10,45 @@
 @inject NavigationManager Navigation
 @inject AuthenticationStateProvider AuthStateProvider
 @inject ISessionStore SessionStore
+@inject ILoginLogRepository LoginLogRepo
+@inject IPasswordPolicy PasswordPolicy
 
 <h2>个人设置</h2>
 
 <Card Title="基本信息" Class="mb-3">
     <p><strong>用户名:</strong> @user?.Username</p>
     <p><strong>邮箱:</strong> @user?.Email</p>
+</Card>
+
+<Card Title="登录历史" Class="mb-3">
+    @if (loginLogs.Any())
+    {
+        <Table DataSource="loginLogs" TItem="LoginLog" HidePagination="true">
+            <PropertyColumn Property="l => l.IpAddress" Title="IP 地址" />
+            <PropertyColumn Property="l => l.UserAgent" Title="浏览器/设备" />
+            <PropertyColumn Property="l => l.Status" Title="状态" />
+            <PropertyColumn Property="l => l.CreatedAt" Title="时间" Format="yyyy-MM-dd HH:mm" />
+        </Table>
+    }
+    else
+    {
+        <p>暂无登录记录。</p>
+    }
+</Card>
+
+<Card Title="修改密码" Class="mb-3">
+    <Form Model="changePwdModel" OnFinish="ChangePassword">
+        <FormItem Label="当前密码">
+            <InputPassword @bind-Value="changePwdModel.CurrentPassword" />
+        </FormItem>
+        <FormItem Label="新密码">
+            <InputPassword @bind-Value="changePwdModel.NewPassword" />
+        </FormItem>
+        <FormItem Label="确认新密码">
+            <InputPassword @bind-Value="changePwdModel.ConfirmPassword" />
+        </FormItem>
+        <Button Type="@ButtonType.Primary" HtmlType="submit">修改密码</Button>
+    </Form>
 </Card>
 
 <Card Title="双因素认证 (MFA)" Class="mb-3">
@@ -121,7 +154,16 @@
     private string pendingSecret = "";
     private List<UserSession> sessions = new();
     private List<UserExternalLogin> externalLogins = new();
+    private List<LoginLog> loginLogs = new();
     private string? currentSessionId;
+
+    private class ChangePasswordModel
+    {
+        public string CurrentPassword { get; set; } = "";
+        public string NewPassword { get; set; } = "";
+        public string ConfirmPassword { get; set; } = "";
+    }
+    private ChangePasswordModel changePwdModel = new();
 
     private class VerifyModel { public string Code { get; set; } = ""; }
     private VerifyModel verifyModel = new();
@@ -144,6 +186,7 @@
         {
             sessions = (await SessionStore.GetByUserAsync(user.Id)).ToList();
             externalLogins = (await ExtLoginRepo.GetByUserAsync(user.Id)).ToList();
+            loginLogs = (await LoginLogRepo.ListAsync(1, 10, user.Id)).Items;
         }
     }
 
@@ -227,5 +270,35 @@
             externalLogins = (await ExtLoginRepo.GetByUserAsync(user.Id)).ToList();
         }
         Message.Success("已解除绑定");
+    }
+
+    private async Task ChangePassword()
+    {
+        if (user is null) return;
+
+        if (changePwdModel.NewPassword != changePwdModel.ConfirmPassword)
+        {
+            Message.Error("两次输入的新密码不一致");
+            return;
+        }
+
+        var (valid, error) = PasswordPolicy.Validate(changePwdModel.NewPassword);
+        if (!valid)
+        {
+            Message.Error(error);
+            return;
+        }
+
+        var validated = await AuthService.ValidateCredentialsAsync(user.Username, changePwdModel.CurrentPassword);
+        if (validated is null)
+        {
+            Message.Error("当前密码错误");
+            return;
+        }
+
+        user.PasswordHash = AuthService.HashPassword(changePwdModel.NewPassword);
+        await UserRepo.UpdateAsync(user);
+        changePwdModel = new ChangePasswordModel();
+        Message.Success("密码修改成功");
     }
 }
